@@ -16,7 +16,7 @@ int main() {
     for(int i=0;i<2000;++i) {
         send.queue.push(left.data(),right.data(),left.size());
         if(!selected && i%10==0) {
-            for(const auto& name:receive.sources()) if(name.find("1Byte Labs Send 16")!=std::string::npos) {
+            for(const auto& name:receive.sources()) if(name.find("ZL Link 16")!=std::string::npos) {
                 receive.selectSource(name);selected=true;break;
             }
         }

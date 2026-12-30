@@ -1,0 +1,69 @@
+# ZL Link: plano inicial (29/12/2026)
+
+## O que é
+Plugin para enviar e receber áudio e vídeo entre computadores, no estilo de ReaStream, Teleport e NDI.
+
+## Decidido
+- Somente rede local.
+- Somente Windows por enquanto.
+- Gratuito.
+- OBS mínimo: 32. O instalador detecta a versão: 32 usa o formato antigo, 33+ o novo; abaixo de 32 não instala o plugin do OBS (o VST3 instala).
+- No OBS portátil, a pessoa escolhe a pasta do OBS no instalador.
+- Cada instância escolhe entre enviar e receber.
+- Reaper (e outros DAWs): áudio. OBS: áudio e vídeo.
+
+## Usos principais
+- Igreja: mix da mesa no Reaper em um PC, enviada para o OBS do PC da live.
+- Streamer: imagem e áudio do OBS de um PC para o OBS de um notebook.
+
+## Estrutura proposta
+Um instalador, duas peças, com o mesmo motor de rede:
+- VST3 para Reaper e outros DAWs (áudio).
+- Plugin nativo do OBS (áudio e vídeo), sem depender de VST dentro do OBS.
+
+## Etapas
+1. Áudio entre dois VST3 na rede local.
+2. Plugin do OBS com áudio, conversando com o VST3.
+3. Vídeo entre dois OBS.
+4. Instalador (padrão ZL em `Marca_ZL\Padrao_Instalador`).
+
+## Observações
+- Filtros VST3 nativos entraram no OBS 33.1.0-beta1 (pré-lançamento); a estável vista em 29/12/2026 era a 33.0.3, sem VST3. Fonte: https://github.com/obsproject/obs-studio/releases/tag/33.1.0-beta1
+- Logo do ZL Link ainda não existe em `Marca_ZL`.
+
+## Base do código (decidido em 29/12/2026)
+- Parte do repositório `1bytelabs/1bytelabs-audio` (1Byte Labs Audio 0.4.1), trazido com o histórico. Esse repositório será excluído depois que o ZL Link existir.
+- Transporte continua sendo NDI. O ZL Transmitter já traz o aviso de marca (`app\MainWindow.xaml.cs`) e a DLL (`app\lib`); usar o mesmo aviso e conferir os termos do SDK antes de distribuir.
+- Antes de excluir o repositório antigo: as releases publicadas não vêm no histórico do git.
+
+## Estado em 29/12/2026
+- VST3 0.1.0 em `plugins/vst3` (JUCE, o mesmo do ZL Play). Teste de ida e volta com NDI real na própria máquina passou.
+- Testado no Reaper entre dois PCs, nos dois sentidos. O envio exigiu liberar o firewall.
+- Reaper: para receber, armar a faixa do ZL Link (testado: com a faixa armada o áudio segue com o Reaper em segundo plano). Só uma dica no manual; o plugin não mexe nas preferências do Reaper.
+- Falta: logo em `Marca_ZL`; cartão de atualizações da aba Sobre; plugin do OBS; instalador.
+- Compilar: `cmake -S plugins/vst3 -B build-vst3 -A x64`, depois `cmake --build build-vst3 --config Release`.
+- `third_party/ndi/runtime/Processing.NDI.Lib.x64.dll` fica fora do git (copiada do ZL Transmitter).
+
+## Estabilidade (29/12/2026)
+- Recepção passou a usar `recv_capture_v3` com fila e reamostragem próprias (folga de um bloco + 80 ms), no lugar do FrameSync. Conecta só pelo nome e recria o receptor após 5 s sem conexão.
+- `zllink-stability [s] [bloco envia] [bloco recebe] [ppm]` mede falhas na própria máquina. Falta medir entre os dois PCs.
+- O teste `vst2-host` passou a falhar: o NDI simulado dele só tem FrameSync.
+
+## Para depois
+- Tela: tirar o contador de falhas e deixar só "Conectado" (pedido em 29/12/2026; não mexer até pedirem). O layout atual do VST3 está aprovado.
+
+## Atualizações (29/12/2026)
+- Botão "Procurar atualização" na aba Sobre do VST3 e no plugin do OBS. Basta a pessoa ver ao abrir a janela; sem janelas forçadas. "Baixar" abre a página; nada é instalado sozinho.
+- Falta decidir onde publicar o arquivo de versão (site 1bytelabs.com.br ou GitHub).
+- Prévia das telas: `marca\rascunho\previa-vst3.svg` (logo petróleo escolhida); aguarda o ok para aplicar.
+
+## Firewall
+- O instalador cria a liberação de entrada (portas NDI 5960-5990, TCP e UDP, só rede Particular) e o desinstalador remove.
+- Em rede marcada como Pública continua bloqueado: avisar no instalador e no plugin. Não mudar o perfil da rede sem a pessoa pedir.
+
+## Caminhos de instalação (Windows)
+- VST3: `C:\Program Files\Common Files\VST3\`
+- OBS 33.0+: `C:\ProgramData\obs-studio\plugins\zl-link\zl-link.dll` e `...\zl-link\data\`
+- OBS 32: `...\zl-link\bin\64bit\zl-link.dll`; o instalador deve detectar a versão e não deixar as duas cópias.
+- OBS portátil: `<pasta do OBS>\plugins\zl-link\` (ignora o ProgramData).
+- Fonte: https://obsproject.com/kb/legacy-plugin-developer-info

@@ -12,3 +12,4 @@ CMakeUserPresets.json
 *.obj
 *.exe
 *.dll
+third_party/ndi/runtime/

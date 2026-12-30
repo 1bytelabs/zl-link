@@ -4,6 +4,10 @@
 #include <cstdint>
 #include <vector>
 namespace zosma {
+// Folga mantida no receptor: um bloco do programa mais 80 ms, para absorver a variação da rede.
+inline std::size_t receiveTarget(int block, int rate) noexcept {
+    return static_cast<std::size_t>(block + rate * 8 / 100);
+}
 // Worker is the sole producer; host callback is the sole consumer.
 // Epoch tags prevent audio from a previous source/mode reaching the output.
 class ReceiveQueue {

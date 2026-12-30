@@ -55,7 +55,7 @@ int main(int argc,char** argv) {
             auto* list=obs_properties_get(props,"ndi_source");
             for(std::size_t j=0;j<obs_property_list_item_count(list);++j) {
                 const char* value=obs_property_list_item_string(list,j);
-                if(value && std::string(value).find("1Byte Labs Send 15")!=std::string::npos) {
+                if(value && std::string(value).find("ZL Link 15")!=std::string::npos) {
                     obs_data_set_string(settings,"ndi_source",value);selected=true;break;
                 }
             }
