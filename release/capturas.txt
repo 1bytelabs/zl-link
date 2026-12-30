@@ -1,0 +1,2 @@
+plugins.png|O envio no OBS e o plugin VST3 no Reaper.
+obs.png|No OBS: a fonte que recebe e o filtro que envia uma única fonte.

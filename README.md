@@ -17,6 +17,11 @@ Gratuito e de código aberto.
 - Até 16 canais, com reconexão automática
 - Instalador único, que também libera o firewall em redes particulares
 
+## Telas
+![O envio no OBS e o plugin VST3 no Reaper](assets/plugins.png)
+
+![No OBS: a fonte que recebe e o filtro que envia](assets/obs.png)
+
 ## Requisitos
 - Windows 10 ou 11, 64 bits
 - OBS Studio 32 ou mais novo (para o plugin do OBS)

@@ -14,6 +14,11 @@
 2. Execute o instalador e aceite o pedido de administrador do Windows.
 
 ### Capturas
+![O envio no OBS e o plugin VST3 no Reaper.](https://raw.githubusercontent.com/1bytelabs/zl-link/main/assets/plugins.png)
+*O envio no OBS e o plugin VST3 no Reaper.*
+
+![No OBS: a fonte que recebe e o filtro que envia uma única fonte.](https://raw.githubusercontent.com/1bytelabs/zl-link/main/assets/obs.png)
+*No OBS: a fonte que recebe e o filtro que envia uma única fonte.*
 
 ---
 **Assets**: `ZLLink-Setup-0.1.0.exe` (9 MB)
