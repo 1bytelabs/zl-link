@@ -25,7 +25,7 @@ Gratuito e de código aberto.
 ## Requisitos
 - Windows 10 ou 11, 64 bits
 - OBS Studio 32 ou mais novo (para o plugin do OBS)
-- Computadores na mesma rede local, marcada como **Particular** no Windows. Cabo de rede é o recomendado; no Wi-Fi, use uma conexão estável de 5 GHz.
+- Os computadores precisam estar na mesma rede local. Cabo de rede é o recomendado; no Wi-Fi, use uma conexão estável de 5 GHz.
 
 O instalador ainda não tem assinatura digital: o Windows pode mostrar o aviso "O Windows protegeu o computador". Baixe somente pela página de versões deste repositório.
 
