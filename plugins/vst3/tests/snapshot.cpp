@@ -2,6 +2,7 @@
 #include "processor.h"
 #include "public_network.h"
 #include "update_check.h"
+#include "i18n.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <memory>
 
@@ -10,6 +11,7 @@ int main(int argc, char** argv) {
     if (argc < 2) return 1;
     const juce::File folder(juce::String::fromUTF8(argv[1]));
     zosma::runningOverride = "0.1.0";
+    if (argc > 2) zosma::language = juce::String(argv[2]).getIntValue();
     LinkProcessor processor;
     zosma::publicNetworkCheck = [] { return true; };
     zosma::publicHintDelayMs = 0;
@@ -24,7 +26,7 @@ int main(int argc, char** argv) {
     };
     save("principal.png");
     for (auto* child : editor->getChildren())
-        if (auto* button = dynamic_cast<juce::TextButton*>(child); button != nullptr && button->getButtonText() == "Sobre") {
+        if (auto* button = dynamic_cast<juce::TextButton*>(child); button != nullptr && button->getButtonText() == juce::String::fromUTF8(zosma::tr("Sobre", "About", "Acerca de"))) {
             button->onClick();
             break;
         }
@@ -32,8 +34,8 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 2; ++i)
         for (auto* child : editor->getChildren())
             if (auto* button = dynamic_cast<juce::TextButton*>(child); button != nullptr
-                && (button->getButtonText() == "Voltar" || button->getButtonText() == "Sobre"
-                    || button->getButtonText() == juce::String::fromUTF8("Nova versão"))) {
+                && (button->getButtonText() == juce::String::fromUTF8(zosma::tr("Voltar", "Back", "Volver")) || button->getButtonText() == juce::String::fromUTF8(zosma::tr("Sobre", "About", "Acerca de"))
+                    || button->getButtonText() == juce::String::fromUTF8(zosma::tr("Nova versão", "New version", "Nueva versión")))) {
                 button->onClick();
                 break;
             }

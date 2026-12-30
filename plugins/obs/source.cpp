@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // ZL Link para OBS: fonte que recebe, filtro que envia uma fonte e envio da saída principal.
+#include "i18n.h"
 #include <obs-module.h>
 #include <obs-frontend-api.h>
 #include <util/platform.h>
@@ -23,7 +24,7 @@
 
 OBS_DECLARE_MODULE()
 MODULE_EXPORT const char* obs_module_name(void) { return "ZL Link"; }
-MODULE_EXPORT const char* obs_module_description(void) { return "Imagem e áudio entre computadores pela rede local."; }
+MODULE_EXPORT const char* obs_module_description(void) { return zosma::tr("Imagem e áudio entre computadores pela rede local.", "Video and audio between computers over your local network.", "Imagen y audio entre equipos por la red local."); }
 MODULE_EXPORT const char* obs_module_author(void) { return "1Byte Labs"; }
 
 namespace {
@@ -36,20 +37,20 @@ float gainFrom(obs_data_t* settings) {
     return static_cast<float>(std::isfinite(db) ? std::clamp(db, -60.0, 6.0) : 0.0);
 }
 void addAbout(obs_properties_t* props) {
-    obs_properties_add_text(props, "about", "ZL Link " ZL_VERSION " · um produto 1Byte Labs", OBS_TEXT_INFO);
+    obs_properties_add_text(props, "about", zosma::tr("ZL Link " ZL_VERSION " · um produto 1Byte Labs", "ZL Link " ZL_VERSION " · a 1Byte Labs product", "ZL Link " ZL_VERSION " · un producto de 1Byte Labs"), OBS_TEXT_INFO);
     auto* site = obs_properties_add_button(props, "website", "1bytelabs.com.br", nullptr);
     obs_property_button_set_type(site, OBS_BUTTON_URL);
     static char url[] = "https://1bytelabs.com.br";
     obs_property_button_set_url(site, url);
 }
 void addChannel(obs_properties_t* props) {
-    auto* list = obs_properties_add_list(props, "channel", "Enviar como", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
+    auto* list = obs_properties_add_list(props, "channel", zosma::tr("Enviar como", "Send as", "Enviar como"), OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
     for (int i = 1; i <= 16; ++i) {
         char name[16];
         std::snprintf(name, sizeof(name), "ZL Link %02d", i);
         obs_property_list_add_int(list, name, i);
     }
-    obs_properties_add_float_slider(props, "gain_db", "Volume enviado (dB)", -60.0, 6.0, 0.1);
+    obs_properties_add_float_slider(props, "gain_db", zosma::tr("Volume enviado (dB)", "Send volume (dB)", "Volumen enviado (dB)"), -60.0, 6.0, 0.1);
 }
 
 struct Sender {
@@ -237,8 +238,8 @@ void mainDefaults(obs_data_t* settings) {
 }
 obs_properties_t* mainProperties(void*) {
     auto* props = obs_properties_create();
-    obs_properties_add_bool(props, "enabled", "Enviar a saída principal (áudio mixado)");
-    obs_properties_add_bool(props, "video", "Enviar também a imagem");
+    obs_properties_add_bool(props, "enabled", zosma::tr("Enviar a saída principal (áudio mixado)", "Send the program output (mixed audio)", "Enviar la salida principal (audio mezclado)"));
+    obs_properties_add_bool(props, "video", zosma::tr("Enviar também a imagem", "Send video too", "Enviar también la imagen"));
     addChannel(props);
     addAbout(props);
     return props;
@@ -248,7 +249,7 @@ void createMainSettings() {
     char* file = obs_module_config_path("output.json");
     obs_data_t* settings = file && os_file_exists(file) ? obs_data_create_from_json_file(file) : nullptr;
     bfree(file);
-    mainSettingsSource = obs_source_create_private("zl_link_output", "ZL Link - envio", settings);
+    mainSettingsSource = obs_source_create_private("zl_link_output", zosma::tr("ZL Link - envio", "ZL Link - sending", "ZL Link - envío"), settings);
     obs_data_release(settings);
 }
 QPointer<QDialog> mainWindow;
@@ -437,7 +438,7 @@ void* sourceCreate(obs_data_t* settings, obs_source_t* source) {
 void sourceDestroy(void* data) { delete static_cast<Source*>(data); }
 void fillSources(obs_property_t* list, Source* state) {
     obs_property_list_clear(list);
-    obs_property_list_add_string(list, "Escolha a fonte", "");
+    obs_property_list_add_string(list, zosma::tr("Escolha a fonte", "Choose a source", "Elija la fuente"), "");
     if (!state) return;
     auto names = state->audio.sources();
     const auto selected = state->audio.selectedSource();
@@ -453,9 +454,9 @@ bool refreshList(obs_properties_t* props, obs_property_t*, void* data) {
 obs_properties_t* sourceProperties(void* data) {
     auto* state = static_cast<Source*>(data);
     auto* props = obs_properties_create();
-    auto* list = obs_properties_add_list(props, "ndi_source", "Receber de", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
+    auto* list = obs_properties_add_list(props, "ndi_source", zosma::tr("Receber de", "Receive from", "Recibir de"), OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
     fillSources(list, state);
-    if (state) obs_properties_add_button2(props, "refresh", "Atualizar lista", refreshList, state);
+    if (state) obs_properties_add_button2(props, "refresh", zosma::tr("Atualizar lista", "Refresh list", "Actualizar lista"), refreshList, state);
     addAbout(props);
     return props;
 }

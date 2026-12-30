@@ -3,6 +3,7 @@
 #pragma once
 #include <windows.h>
 #include <netlistmgr.h>
+#include "i18n.h"
 
 namespace zosma {
 // Vale a rede com acesso à internet; sem nenhuma assim, qualquer rede conectada.
@@ -57,8 +58,16 @@ private:
     bool open = false;
 };
 
-inline constexpr const char* publicNetworkExplanation =
-    "Sua rede está marcada como Pública. Por segurança, o ZL Link só libera o envio em redes privadas, "
-    "para que desconhecidos não recebam o seu conteúdo.\n\n"
-    "Se você conhece e confia nesta rede, mude para Rede privada.";
+inline const char* publicNetworkExplanation() {
+    return tr(
+        "Sua rede está marcada como Pública. Por segurança, o ZL Link só libera o envio em redes privadas, "
+        "para que desconhecidos não recebam o seu conteúdo.\n\n"
+        "Se você conhece e confia nesta rede, mude para Rede privada.",
+        "Your network is set to Public. For security, ZL Link only allows sending on private networks, "
+        "so strangers cannot receive your content.\n\n"
+        "If you know and trust this network, change it to Private network.",
+        "Su red está marcada como Pública. Por seguridad, ZL Link solo permite enviar en redes privadas, "
+        "para que desconocidos no reciban su contenido.\n\n"
+        "Si conoce esta red y confía en ella, cámbiela a Red privada.");
+}
 }

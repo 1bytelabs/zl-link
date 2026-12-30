@@ -1,6 +1,7 @@
 #include "processor.h"
 #include "public_network.h"
 #include "update_check.h"
+#include "i18n.h"
 #include <BinaryData.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -48,7 +49,7 @@ struct LinkTheme final : juce::LookAndFeel_V4 {
 
 // Chave de ligar e desligar.
 struct Switch final : juce::Button {
-    Switch() : juce::Button("Procurar ao abrir") { setClickingTogglesState(true); setMouseCursor(juce::MouseCursor::PointingHandCursor); }
+    Switch() : juce::Button("auto") { setClickingTogglesState(true); setMouseCursor(juce::MouseCursor::PointingHandCursor); }
     void paintButton(juce::Graphics& g, bool, bool) override {
         g.setColour(getToggleState() ? deep : line);
         g.fillRoundedRectangle(0.0f, 0.0f, 40.0f, 22.0f, 11.0f);
@@ -91,9 +92,9 @@ public:
     explicit LinkEditor(LinkProcessor& p) : AudioProcessorEditor(p), processor(p),
         logo(svg(BinaryData::ZLLinkZL_svg, BinaryData::ZLLinkZL_svgSize)),
         oneByte(svg(BinaryData::_1ByteLabssimbolo_svg, BinaryData::_1ByteLabssimbolo_svgSize)),
-        site("Site", "1bytelabs.com.br", line, svg(BinaryData::_1ByteLabssimbolo_svg, BinaryData::_1ByteLabssimbolo_svgSize), {}),
-        support("Apoiar o projeto", "Pelo LivePix", accent, {}, tx("♡")),
-        licenses(tx("Licenças"), "Componentes", line, {}, tx("≡")) {
+        site(tx(zosma::tr("Site", "Website", "Sitio web")), "1bytelabs.com.br", line, svg(BinaryData::_1ByteLabssimbolo_svg, BinaryData::_1ByteLabssimbolo_svgSize), {}),
+        support(tx(zosma::tr("Apoiar o projeto", "Support", "Apoyar")), tx(zosma::tr("Pelo LivePix", "Via LivePix", "Por LivePix")), accent, {}, tx("♡")),
+        licenses(tx(zosma::tr("Licenças", "Licenses", "Licencias")), tx(zosma::tr("Componentes", "Components", "Componentes")), line, {}, tx("≡")) {
         theme.menuParent = this;
         theme.setColour(juce::TextButton::buttonColourId, page);
         theme.setColour(juce::TextButton::buttonOnColourId, deep);
@@ -116,22 +117,22 @@ public:
         about.onClick = [this] { showingAbout = !showingAbout; refresh(); repaint(); };
 
         addChildComponent(hint);
-        hint.setButtonText(tx("O outro computador não está recebendo o áudio? Ver como resolver"));
+        hint.setButtonText(tx(zosma::tr("O outro computador não está recebendo o áudio? Ver como resolver", "Other computer not getting audio? See how to fix", "¿El otro equipo no recibe el audio? Ver solución")));
         hint.setFont(font(12.0f), false, juce::Justification::centredLeft);
         hint.setColour(juce::HyperlinkButton::textColourId, warn);
         hint.setTooltip({});
         hint.onClick = [this] {
-            juce::AlertWindow::showAsync(juce::MessageBoxOptions().withTitle(tx("Rede pública"))
-                .withMessage(tx(zosma::publicNetworkExplanation))
-                .withButton(tx("Abrir configurações de rede")).withButton("Fechar")
+            juce::AlertWindow::showAsync(juce::MessageBoxOptions().withTitle(tx(zosma::tr("Rede pública", "Public network", "Red pública")))
+                .withMessage(tx(zosma::publicNetworkExplanation()))
+                .withButton(tx(zosma::tr("Abrir configurações de rede", "Open network settings", "Abrir configuración de red"))).withButton(tx(zosma::tr("Fechar", "Close", "Cerrar")))
                 .withAssociatedComponent(this),
                 [](int choice) { if (choice == 1) juce::Process::openDocument("ms-settings:network", {}); });
         };
 
         for (int i = 1; i <= 16; ++i) channel.addItem("ZL Link " + juce::String(i).paddedLeft('0', 2), i);
         channel.onChange = [this] { processor.audio.slot = juce::jmax(1, channel.getSelectedId()); };
-        sources.setTextWhenNothingSelected("Escolha a fonte");
-        sources.setTextWhenNoChoicesAvailable("Nenhuma fonte encontrada");
+        sources.setTextWhenNothingSelected(tx(zosma::tr("Escolha a fonte", "Choose a source", "Elija la fuente")));
+        sources.setTextWhenNoChoicesAvailable(tx(zosma::tr("Nenhuma fonte encontrada", "No sources found", "No se encontraron fuentes")));
         sources.onChange = [this] {
             if (sources.getSelectedId() > 0) processor.audio.selectSource(sources.getText().toStdString());
         };
@@ -154,8 +155,8 @@ public:
         site.onClick = [] { juce::URL("https://1bytelabs.com.br").launchInDefaultBrowser(); };
         support.onClick = [] { juce::URL("https://livepix.gg/1bytelabs").launchInDefaultBrowser(); };
         licenses.onClick = [this] {
-            juce::AlertWindow::showAsync(juce::MessageBoxOptions().withTitle(tx("Licenças")).withButton("OK")
-                .withMessage(tx("JUCE (AGPLv3 ou licença JUCE)\nVST3 SDK (MIT)\nNDI SDK: https://ndi.link/ndisdk_license\nhttps://ndi.video"))
+            juce::AlertWindow::showAsync(juce::MessageBoxOptions().withTitle(tx(zosma::tr("Licenças", "Licenses", "Licencias"))).withButton("OK")
+                .withMessage(tx(zosma::tr("JUCE (AGPLv3 ou licença JUCE)", "JUCE (AGPLv3 or JUCE license)", "JUCE (AGPLv3 o licencia JUCE)")) + "\nVST3 SDK (MIT)\nNDI SDK: https://ndi.link/ndisdk_license\nhttps://ndi.video")
                 .withAssociatedComponent(this), nullptr);
         };
 
@@ -215,15 +216,15 @@ private:
         g.fillEllipse(36.0f, 92.0f, 12.0f, 12.0f);
         label(g, statusText, 56, 89, 396);
 
-        label(g, receiving ? "Receber de" : "Enviar como", 32, 173, 300);
-        label(g, receiving ? "Sinal recebido" : "Sinal de entrada", 32, 248, 300);
+        label(g, receiving ? tx(zosma::tr("Receber de", "Receive from", "Recibir de")) : tx(zosma::tr("Enviar como", "Send as", "Enviar como")), 32, 173, 300);
+        label(g, receiving ? tx(zosma::tr("Sinal recebido", "Incoming signal", "Señal recibida")) : tx(zosma::tr("Sinal de entrada", "Input signal", "Señal de entrada")), 32, 248, 300);
         for (int ch = 0; ch < 2; ++ch) paintMeter(g, ch, 274 + ch * 18);
         for (int db : { -48, -36, -24, -12, -6, 0 }) {
             const int x = 50 + juce::roundToInt(398.0f * (float) (db + 60) / 60.0f);
             label(g, juce::String(db), db == 0 ? x - 30 : x - 20, 309, db == 0 ? 30 : 40, 10.0f, muted,
                   db == 0 ? juce::Justification::centredRight : juce::Justification::centred);
         }
-        label(g, receiving ? "Volume recebido" : "Volume enviado", 32, 347, 300);
+        label(g, receiving ? tx(zosma::tr("Volume recebido", "Received volume", "Volumen recibido")) : tx(zosma::tr("Volume enviado", "Send volume", "Volumen enviado")), 32, 347, 300);
         const float zero = (float) gain.getX() + gain.getPositionOfValue(0.0);
         label(g, "0 dB", juce::roundToInt(zero) - 20, 404, 40, 10.0f, muted, juce::Justification::centred);
     }
@@ -234,7 +235,7 @@ private:
 
     // Verde até -18 dB, amarelo até -3 dB, vermelho acima; o traço é o pico recente.
     void paintMeter(juce::Graphics& g, int ch, int y) {
-        label(g, ch == 0 ? "E" : "D", 32, y - 4, 16, 11.0f, muted);
+        label(g, ch == 0 ? zosma::tr("E", "L", "I") : zosma::tr("D", "R", "D"), 32, y - 4, 16, 11.0f, muted);
         const juce::Rectangle<float> bar(50.0f, (float) y, 398.0f, 11.0f);
         g.setColour(page);
         g.fillRoundedRectangle(bar, 3.0f);
@@ -259,27 +260,27 @@ private:
         if (logo != nullptr) logo->drawWithin(g, { 32.0f, 88.0f, 72.0f, 72.0f }, juce::RectanglePlacement::centred, 1.0f);
         paintName(g, 120, 94, 22.0f);
         panel(g, { 222, 98, 88, 21 }, page, line);
-        label(g, tx("Versão " ZL_VERSION), 222, 99, 88, 10.0f, muted, juce::Justification::centred);
-        label(g, tx("Áudio entre computadores pela rede local."), 120, 134, 330, 13.0f, muted);
+        label(g, tx(zosma::tr("Versão " ZL_VERSION, "Version " ZL_VERSION, "Versión " ZL_VERSION)), 222, 99, 88, 10.0f, muted, juce::Justification::centred);
+        label(g, tx(zosma::tr("Áudio entre computadores pela rede local.", "Audio between computers over your local network.", "Audio entre equipos por la red local.")), 120, 134, 330, 13.0f, muted);
 
         panel(g, { 16, 188, 448, 138 }, card, line, 12.0f);
         const auto state = update.state();
         const bool newer = state == zosma::UpdateCheck::available, broken = state == zosma::UpdateCheck::failed;
-        label(g, newer ? tx("Versão nova disponível: ") + juce::String(update.version())
-                  : state == zosma::UpdateCheck::checking ? tx("Procurando…")
-                  : state == zosma::UpdateCheck::current ? tx("Você está na versão mais recente")
-                  : broken ? tx("Não foi possível procurar agora") : tx("Atualizações"),
+        label(g, newer ? tx(zosma::tr("Versão nova disponível: ", "New version available: ", "Nueva versión disponible: ")) + juce::String(update.version())
+                  : state == zosma::UpdateCheck::checking ? tx(zosma::tr("Procurando…", "Checking…", "Buscando…"))
+                  : state == zosma::UpdateCheck::current ? tx(zosma::tr("Você está na versão mais recente", "You are on the latest version", "Tiene la versión más reciente"))
+                  : broken ? tx(zosma::tr("Não foi possível procurar agora", "Could not check right now", "No se pudo buscar ahora")) : tx(zosma::tr("Atualizações", "Updates", "Actualizaciones")),
               34, 205, 262, 13.0f, newer ? accent : broken ? warn : ink, juce::Justification::centredLeft, true);
-        label(g, broken ? tx("Verifique a internet e tente de novo.") : tx("Você está usando a versão " ZL_VERSION "."),
+        label(g, broken ? tx(zosma::tr("Verifique a internet e tente de novo.", "Check your internet and try again.", "Revise internet e inténtelo de nuevo.")) : tx(zosma::tr("Você está usando a versão " ZL_VERSION ".", "You are using version " ZL_VERSION ".", "Está usando la versión " ZL_VERSION ".")),
               34, 224, 262, 12.0f, muted);
         g.setColour(line);
         g.fillRect(32, 258, 416, 1);
-            label(g, tx("Procurar ao abrir o plugin"), 34, 274, 300, 13.0f, muted);
-            label(g, tx("Só avisa; nada é instalado sem você mandar."), 34, 293, 340, 12.0f, muted);
+            label(g, tx(zosma::tr("Procurar ao abrir o plugin", "Check when the plugin opens", "Buscar al abrir el plugin")), 34, 274, 300, 13.0f, muted);
+            label(g, tx(zosma::tr("Só avisa; nada é instalado sem você mandar.", "Only notifies; nothing installs by itself.", "Solo avisa; no se instala nada sin permiso.")), 34, 293, 340, 12.0f, muted);
 
         if (oneByte != nullptr) oneByte->drawWithin(g, { 164.0f, 448.0f, 16.0f, 16.0f }, juce::RectanglePlacement::centred, 1.0f);
-        label(g, "Um produto 1Byte Labs", 186, 447, 200, 12.0f, muted);
-        label(g, tx("NDI® é marca da Vizrt NDI AB, sem afiliação com este programa."), 16, 470, 448, 10.0f, muted, juce::Justification::centred);
+        label(g, tx(zosma::tr("Um produto 1Byte Labs", "A 1Byte Labs product", "Un producto de 1Byte Labs")), 186, 447, 200, 12.0f, muted);
+        label(g, tx(zosma::tr("NDI® é marca da Vizrt NDI AB, sem afiliação com este programa.", "NDI® is a trademark of Vizrt NDI AB, not affiliated with this program.", "NDI® es marca de Vizrt NDI AB, sin afiliación con este programa.")), 16, 470, 448, 10.0f, muted, juce::Justification::centred);
     }
 
     void timerCallback() override {
@@ -306,9 +307,9 @@ private:
         channel.setVisible(!showingAbout && !receiving);
         sources.setVisible(!showingAbout && receiving);
         const bool newer = update.state() == zosma::UpdateCheck::available;
-        about.setButtonText(showingAbout ? "Voltar" : newer ? tx("Nova versão") : juce::String("Sobre"));
+        about.setButtonText(showingAbout ? tx(zosma::tr("Voltar", "Back", "Volver")) : newer ? tx(zosma::tr("Nova versão", "New version", "Nueva versión")) : juce::String(tx(zosma::tr("Sobre", "About", "Acerca de"))));
         about.setColour(juce::ComboBox::outlineColourId, newer && !showingAbout ? accent : line);
-        check.setButtonText(newer ? juce::String("Baixar") : tx("Procurar atualização"));
+        check.setButtonText(newer ? juce::String(tx(zosma::tr("Baixar", "Download", "Descargar"))) : tx(zosma::tr("Procurar atualização", "Check for updates", "Buscar actualización")));
         check.setEnabled(update.state() != zosma::UpdateCheck::checking);
         send.setToggleState(!receiving, juce::dontSendNotification);
         receive.setToggleState(receiving, juce::dontSendNotification);
@@ -329,9 +330,9 @@ private:
         }
 
         const int state = a.status.load();
-        statusText = state == 3 ? (receiving ? "Erro no NDI" : tx("Erro: este canal já pode estar em uso. Escolha outro."))
-            : state == 2 ? "Conectado" : !a.processing.load() ? tx("Sem áudio do programa")
-            : receiving ? "Aguardando a fonte" : "Aguardando um receptor";
+        statusText = state == 3 ? (receiving ? tx(zosma::tr("Erro no NDI", "NDI error", "Error de NDI")) : tx(zosma::tr("Erro: este canal já pode estar em uso. Escolha outro.", "Error: channel may be in use. Pick another.", "Error: el canal puede estar en uso. Elija otro.")))
+            : state == 2 ? tx(zosma::tr("Conectado", "Connected", "Conectado")) : !a.processing.load() ? tx(zosma::tr("Sem áudio do programa", "No audio from the host", "Sin audio del programa"))
+            : receiving ? tx(zosma::tr("Aguardando a fonte", "Waiting for the source", "Esperando la fuente")) : tx(zosma::tr("Aguardando um receptor", "Waiting for a receiver", "Esperando un receptor"));
         const bool blocked = publicHint.update(!receiving && state == 1);
         hint.setVisible(blocked && !showingAbout);
     }
@@ -343,8 +344,8 @@ private:
     zosma::PublicNetworkHint publicHint;
     zosma::UpdateCheck update;
     Switch automatic;
-    juce::TextButton donate { tx("♡ Apoiar o projeto") };
-    juce::TextButton about { "Sobre" }, send { "Enviar" }, receive { "Receber" }, check { tx("Procurar atualização") };
+    juce::TextButton donate { tx(zosma::tr("♡ Apoiar o projeto", "♡ Support the project", "♡ Apoyar el proyecto")) };
+    juce::TextButton about { tx(zosma::tr("Sobre", "About", "Acerca de")) }, send { tx(zosma::tr("Enviar", "Send", "Enviar")) }, receive { tx(zosma::tr("Receber", "Receive", "Recibir")) }, check { tx(zosma::tr("Procurar atualização", "Check for updates", "Buscar actualización")) };
     Tile site, support, licenses;
     juce::ComboBox channel, sources;
     juce::Slider gain { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
