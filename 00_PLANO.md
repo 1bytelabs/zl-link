@@ -57,6 +57,14 @@ Um instalador, duas peças, com o mesmo motor de rede:
 - Falta decidir onde publicar o arquivo de versão (site 1bytelabs.com.br ou GitHub).
 - Prévia das telas: `marca\rascunho\previa-vst3.svg` (logo petróleo escolhida); aguarda o ok para aplicar.
 
+## Plugin do OBS
+- Menu Ferramentas > ZL Link: liga o envio da saída principal (programa; no modo estúdio, o que está ao vivo) com o áudio mixado, sem filtros. Fica salvo e volta ao abrir o OBS.
+- Filtro de áudio "ZL Link": para enviar só uma fonte de áudio.
+- Fonte "ZL Link": recebe (áudio agora, vídeo depois).
+
+- Estado: plugin 0.1.0 (só áudio) compilado com o libobs 32.0.0; `zllink-obs-test <dll> <data/libobs>` passa. Falta testar no OBS de verdade. A janela do menu Ferramentas usa as propriedades da fonte oculta `zl_link_output`.
+- Kit do OBS em `.obs-template/` (fora do git): template oficial com `buildspec.json` em 32.0.0, sem Qt e com `ENABLE_FRONTEND_API=ON`. Arquivos para instalar em `build-obs\dist`.
+
 ## Firewall
 - O instalador cria a liberação de entrada (portas NDI 5960-5990, TCP e UDP, só rede Particular) e o desinstalador remove.
 - Em rede marcada como Pública continua bloqueado: avisar no instalador e no plugin. Não mudar o perfil da rede sem a pessoa pedir.

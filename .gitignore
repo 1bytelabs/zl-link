@@ -13,3 +13,4 @@ CMakeUserPresets.json
 *.exe
 *.dll
 third_party/ndi/runtime/
+.obs-template/
