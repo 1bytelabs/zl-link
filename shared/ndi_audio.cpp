@@ -79,6 +79,20 @@ struct Runtime {
 };
 Runtime runtime;
 }
+void NdiAudio::sendVideo(const VideoFrame& source, int fpsNum, int fpsDen) {
+    std::shared_lock lock(senderMutex_);
+    if (!videoSender_) return;
+    const auto* api = static_cast<const NDIlib_v6*>(videoApi_);
+    NDIlib_video_frame_v2_t frame{};
+    frame.xres = source.width; frame.yres = source.height;
+    frame.FourCC = NDIlib_FourCC_video_type_UYVY;
+    frame.frame_rate_N = fpsNum; frame.frame_rate_D = fpsDen;
+    frame.frame_format_type = NDIlib_frame_format_type_progressive;
+    frame.timecode = NDIlib_send_timecode_synthesize;
+    frame.p_data = const_cast<std::uint8_t*>(source.data);
+    frame.line_stride_in_bytes = source.stride;
+    api->send_send_video_v2(static_cast<NDIlib_send_instance_t>(videoSender_), &frame);
+}
 std::wstring NdiAudio::diagnostic() const {
     std::wstring report;
     { std::lock_guard lock(diagnosticMutex_); report=diagnostic_; }
@@ -139,10 +153,15 @@ void NdiAudio::run() {
     const NDIlib_v6* api=nullptr;
     NDIlib_send_instance_t sender=nullptr;
     int currentSlot=0;
+    auto publish=[&] { std::unique_lock lock(senderMutex_); videoApi_=api; videoSender_=sender; };
+    auto destroySender=[&] {
+        { std::unique_lock lock(senderMutex_); videoSender_=nullptr; }
+        api->send_destroy(sender); sender=nullptr;
+    };
     ULONGLONG retryAt=0, lastConnectionCheck=0;
     while (!stopping_.load()) {
         if(receiveMode.load()) {
-            if(sender) { api->send_destroy(sender); sender=nullptr; }
+            if(sender) destroySender();
             if(api) { runtime.release(); api=nullptr; }
             queue.discard(); runReceiver(); retryAt=0; continue;
         }
@@ -150,7 +169,7 @@ void NdiAudio::run() {
         const int requestedSlot=slot.load();
         const bool active=enabled.load() && processing.load();
         if (!active || (sender && currentSlot!=requestedSlot)) {
-            if (sender) { api->send_destroy(sender); sender=nullptr; }
+            if (sender) destroySender();
             queue.discard(); status=0; retryAt=0;
         }
         if (!active) { Sleep(2); continue; }
@@ -177,6 +196,7 @@ void NdiAudio::run() {
                 }
             }
             if (!sender) { status=3; retryAt=now+2000; continue; }
+            publish();
             gain.reset(sendDb.load(),sampleRate_);
             status=1; lastConnectionCheck=0;
         }
@@ -209,7 +229,7 @@ void NdiAudio::run() {
         frame.channel_stride_in_bytes=packetSamples*sizeof(float);
         api->send_send_audio_v3(sender,&frame);
     }
-    if (sender) api->send_destroy(sender);
+    if (sender) destroySender();
     if (api) runtime.release();
     if (task) AvRevertMmThreadCharacteristics(task);
 }
@@ -268,8 +288,8 @@ void NdiAudio::runReceiver() {
             NDIlib_recv_create_v3_t settings{};
             // Só pelo nome: o endereço e a porta mudam quando o emissor reinicia.
             settings.source_to_connect_to.p_ndi_name=selected.c_str();
-            settings.color_format=NDIlib_recv_color_format_fastest;
-            settings.bandwidth=NDIlib_recv_bandwidth_audio_only;
+            settings.color_format=NDIlib_recv_color_format_UYVY_BGRA;
+            settings.bandwidth=onVideo ? NDIlib_recv_bandwidth_highest : NDIlib_recv_bandwidth_audio_only;
             settings.allow_video_fields=false;
             settings.p_ndi_recv_name="ZL Link";
             receiver=api->recv_create_v3(&settings);
@@ -286,7 +306,17 @@ void NdiAudio::runReceiver() {
             api->recv_destroy(receiver); receiver=nullptr; continue;
         }
         NDIlib_audio_frame_v3_t frame{};
-        if(api->recv_capture_v3(receiver,nullptr,&frame,nullptr,5)!=NDIlib_frame_type_audio) continue;
+        NDIlib_video_frame_v2_t video{};
+        const auto kind=api->recv_capture_v3(receiver,onVideo ? &video : nullptr,&frame,nullptr,5);
+        if(kind==NDIlib_frame_type_video) {
+            const bool bgra=video.FourCC==NDIlib_FourCC_video_type_BGRA || video.FourCC==NDIlib_FourCC_video_type_BGRX;
+            if(video.p_data && video.xres>0 && video.yres>0 && (bgra || video.FourCC==NDIlib_FourCC_video_type_UYVY))
+                onVideo({video.p_data,video.xres,video.yres,video.line_stride_in_bytes,bgra,
+                         video.FourCC==NDIlib_FourCC_video_type_BGRA});
+            api->recv_free_video_v2(receiver,&video);
+            continue;
+        }
+        if(kind!=NDIlib_frame_type_audio) continue;
         const bool valid=frame.p_data && frame.FourCC==NDIlib_FourCC_audio_type_FLTP && frame.no_channels>=1 &&
             frame.no_samples>0 && frame.sample_rate>0 &&
             frame.channel_stride_in_bytes>=frame.no_samples*static_cast<int>(sizeof(float));

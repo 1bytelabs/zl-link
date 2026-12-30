@@ -3,18 +3,23 @@
 #include <obs-module.h>
 #include <obs-frontend-api.h>
 #include <util/platform.h>
+#include <media-io/video-io.h>
 #include "ndi_audio.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <condition_variable>
 #include <cstdio>
+#include <cstring>
+#include <deque>
+#include <mutex>
 #include <memory>
 #include <thread>
 #include <vector>
 
 OBS_DECLARE_MODULE()
 MODULE_EXPORT const char* obs_module_name(void) { return "ZL Link"; }
-MODULE_EXPORT const char* obs_module_description(void) { return "Áudio entre computadores pela rede local."; }
+MODULE_EXPORT const char* obs_module_description(void) { return "Imagem e áudio entre computadores pela rede local."; }
 MODULE_EXPORT const char* obs_module_author(void) { return "1Byte Labs"; }
 
 namespace {
@@ -86,8 +91,64 @@ void sendDefaults(obs_data_t* settings) {
     obs_data_set_default_double(settings, "gain_db", 0.0);
 }
 
-// ---- Saída principal: o áudio mixado (faixa 1), ligado no menu Ferramentas ----
+// ---- Imagem da saída principal: copia o quadro e comprime fora do thread de vídeo do OBS ----
+struct VideoSender {
+    Sender& sender;
+    int width, height, fpsNum, fpsDen;
+    std::mutex mutex;
+    std::condition_variable ready;
+    std::vector<uint8_t> pending;
+    bool fresh = false, stopping = false;
+    std::thread worker;
+
+    VideoSender(Sender& owner, const obs_video_info& info)
+        : sender(owner), width(static_cast<int>(info.output_width)), height(static_cast<int>(info.output_height)),
+          fpsNum(static_cast<int>(info.fps_num)), fpsDen(static_cast<int>(info.fps_den)) {
+        worker = std::thread([this] {
+            std::vector<uint8_t> frame;
+            for (;;) {
+                {
+                    std::unique_lock lock(mutex);
+                    ready.wait(lock, [this] { return fresh || stopping; });
+                    if (stopping) return;
+                    frame.swap(pending);
+                    fresh = false;
+                }
+                sender.audio.sendVideo({ frame.data(), width, height, width * 2, false, false }, fpsNum, fpsDen);
+            }
+        });
+        video_scale_info scale {};
+        scale.format = VIDEO_FORMAT_UYVY;
+        scale.width = info.output_width;
+        scale.height = info.output_height;
+        scale.range = VIDEO_RANGE_PARTIAL;
+        scale.colorspace = VIDEO_CS_709;
+        obs_add_raw_video_callback(&scale, receive, this);
+    }
+    ~VideoSender() {
+        obs_remove_raw_video_callback(receive, this);
+        { std::lock_guard lock(mutex); stopping = true; }
+        ready.notify_one();
+        worker.join();
+    }
+    static void receive(void* data, video_data* frame) {
+        auto* self = static_cast<VideoSender*>(data);
+        if (self->sender.audio.status.load() != 2) return; // ninguém recebendo
+        const std::size_t row = static_cast<std::size_t>(self->width) * 2;
+        {
+            std::lock_guard lock(self->mutex);
+            self->pending.resize(row * static_cast<std::size_t>(self->height));
+            for (int y = 0; y < self->height; ++y)
+                std::memcpy(self->pending.data() + row * y, frame->data[0] + static_cast<std::size_t>(frame->linesize[0]) * y, row);
+            self->fresh = true;
+        }
+        self->ready.notify_one();
+    }
+};
+
+// ---- Saída principal: imagem e áudio mixado (faixa 1), ligada no menu Ferramentas ----
 std::unique_ptr<Sender> mainSender;
+std::unique_ptr<VideoSender> mainVideo;
 obs_source_t* mainSettingsSource = nullptr;
 
 void mainAudio(void*, size_t, audio_data* frame) {
@@ -95,6 +156,7 @@ void mainAudio(void*, size_t, audio_data* frame) {
 }
 void stopMainOutput() {
     if (!mainSender) return;
+    mainVideo.reset();
     obs_remove_raw_audio_callback(0, mainAudio, nullptr);
     mainSender.reset();
 }
@@ -109,6 +171,9 @@ void applyMainOutput(obs_data_t* settings) {
         convert.speakers = SPEAKERS_STEREO;
         obs_add_raw_audio_callback(0, &convert, mainAudio, nullptr);
     } else mainSender->apply(settings, true);
+    obs_video_info info {};
+    if (!obs_data_get_bool(settings, "video")) mainVideo.reset();
+    else if (!mainVideo && obs_get_video_info(&info)) mainVideo = std::make_unique<VideoSender>(*mainSender, info);
 }
 void saveMainOutput(obs_data_t* settings) {
     char* folder = obs_module_config_path("");
@@ -134,10 +199,12 @@ void mainUpdate(void*, obs_data_t* settings) {
 void mainDefaults(obs_data_t* settings) {
     sendDefaults(settings);
     obs_data_set_default_bool(settings, "enabled", false);
+    obs_data_set_default_bool(settings, "video", true);
 }
 obs_properties_t* mainProperties(void*) {
     auto* props = obs_properties_create();
     obs_properties_add_bool(props, "enabled", "Enviar a saída principal (áudio mixado)");
+    obs_properties_add_bool(props, "video", "Enviar também a imagem");
     addChannel(props);
     addAbout(props);
     return props;
@@ -171,24 +238,84 @@ struct Source {
     std::atomic_bool stopping { false };
     std::thread output;
     int rate;
+    // A imagem espera o mesmo tempo que o áudio fica na fila, para os dois saírem juntos.
+    struct Picture { uint64_t due; int width, height, stride; bool bgra, alpha; std::vector<uint8_t> pixels; };
+    std::mutex pictureMutex;
+    std::condition_variable pictureReady;
+    std::deque<Picture> pictures;
+    std::thread screen;
     explicit Source(obs_source_t* value) : source(value), rate(obsRate()) {
         audio.prepare(rate);
         audio.receiveMode = true;
         audio.receiveBlock = rate / 100;
         audio.enabled = true;
+        audio.onVideo = [this](const zosma::VideoFrame& frame) { keep(frame); };
+    }
+    void keep(const zosma::VideoFrame& frame) {
+        const auto row = static_cast<std::size_t>(frame.width) * (frame.bgra ? 4 : 2);
+        if (static_cast<std::size_t>(frame.stride) < row) return;
+        const auto delay = zosma::receiveTarget(rate / 100, rate) * 1000000000ULL / rate;
+        Picture picture { os_gettime_ns() + delay, frame.width, frame.height, static_cast<int>(row), frame.bgra, frame.alpha, {} };
+        picture.pixels.resize(row * frame.height);
+        for (int y = 0; y < frame.height; ++y)
+            std::memcpy(picture.pixels.data() + row * y, frame.data + static_cast<std::size_t>(frame.stride) * y, row);
+        std::lock_guard lock(pictureMutex);
+        if (pictures.size() >= 30) pictures.pop_front();
+        pictures.push_back(std::move(picture));
+        pictureReady.notify_one();
+    }
+    void show(const Picture& picture) {
+        obs_source_frame frame {};
+        frame.data[0] = const_cast<uint8_t*>(picture.pixels.data());
+        frame.linesize[0] = static_cast<uint32_t>(picture.stride);
+        frame.width = static_cast<uint32_t>(picture.width);
+        frame.height = static_cast<uint32_t>(picture.height);
+        frame.timestamp = picture.due;
+        if (picture.bgra) {
+            frame.format = picture.alpha ? VIDEO_FORMAT_BGRA : VIDEO_FORMAT_BGRX;
+            frame.full_range = true;
+        } else {
+            frame.format = VIDEO_FORMAT_UYVY;
+            video_format_get_parameters(VIDEO_CS_709, VIDEO_RANGE_PARTIAL, frame.color_matrix,
+                                        frame.color_range_min, frame.color_range_max);
+        }
+        obs_source_output_video(source, &frame);
+    }
+    void playVideo() {
+        bool visible = false;
+        while (!stopping.load()) {
+            Picture picture {};
+            {
+                std::unique_lock lock(pictureMutex);
+                pictureReady.wait_for(lock, std::chrono::milliseconds(200), [this] { return !pictures.empty() || stopping.load(); });
+                if (!pictures.empty()) { picture = std::move(pictures.front()); pictures.pop_front(); }
+            }
+            if (!picture.pixels.empty()) {
+                os_sleepto_ns(picture.due);
+                show(picture);
+                visible = true;
+            } else if (visible && audio.status.load() != 2) { // emissor saiu: limpa a tela
+                obs_source_output_video(source, nullptr);
+                visible = false;
+            }
+        }
     }
     ~Source() {
         stopping = true;
+        pictureReady.notify_one();
         if (output.joinable()) output.join();
         audio.processing = false;
-        audio.stop();
+        audio.stop(); // encerra quem chama keep() antes de soltar a fila de imagem
+        if (screen.joinable()) screen.join();
     }
     void update(obs_data_t* settings) {
         audio.selectSource(obs_data_get_string(settings, "ndi_source"));
         audio.sendDb = gainFrom(settings);
     }
     void start() {
+        obs_source_set_async_unbuffered(source, true);
         audio.start();
+        screen = std::thread([this] { playVideo(); });
         output = std::thread([this] {
             const int count = rate / 100;
             std::vector<float> left(count), right(count);
@@ -196,7 +323,7 @@ struct Source {
             uint64_t deadline = os_gettime_ns();
             while (!stopping.load()) {
                 const bool active = obs_source_active(source);
-                audio.processing = active;
+                audio.processing = active || obs_source_showing(source); // prévia do modo estúdio
                 const auto epoch = audio.receiveEpoch.load();
                 const auto target = zosma::receiveTarget(count, rate);
                 if (!active || audio.receiveQueue.available() > target + static_cast<std::size_t>(rate / 4)) {
@@ -277,7 +404,7 @@ bool obs_module_load(void) {
     obs_source_info source {};
     source.id = "zl_link_source";
     source.type = OBS_SOURCE_TYPE_INPUT;
-    source.output_flags = OBS_SOURCE_AUDIO;
+    source.output_flags = OBS_SOURCE_ASYNC_VIDEO | OBS_SOURCE_AUDIO | OBS_SOURCE_DO_NOT_DUPLICATE;
     source.get_name = sourceName;
     source.create = sourceCreate;
     source.destroy = sourceDestroy;

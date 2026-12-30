@@ -5,8 +5,16 @@
 #include <thread>
 #include <mutex>
 #include <string>
+#include <functional>
+#include <shared_mutex>
 
 namespace zosma {
+// Imagem recebida ou a enviar: UYVY, ou BGRA/BGRX quando há transparência.
+struct VideoFrame {
+    const std::uint8_t* data;
+    int width, height, stride;
+    bool bgra, alpha;
+};
 class NdiAudio {
 public:
     ~NdiAudio() { stop(); }
@@ -21,6 +29,10 @@ public:
     void selectSource(const std::string& name);
     std::size_t queuedSamples() const { return receiveMode ? receiveQueue.available() : queue.available(); }
     ReceiveQueue receiveQueue;
+    // Definir antes de start(): quem define passa a receber imagem além do áudio.
+    std::function<void(const VideoFrame&)> onVideo;
+    // Envia um quadro UYVY pela mesma fonte do áudio; ignora se o envio não estiver ativo.
+    void sendVideo(const VideoFrame& frame, int fpsNum, int fpsDen);
     std::atomic_int receiveBlock{480};
     std::atomic_uint64_t hostCallbacks{0}, hostSamples{0}, receiveFrames{0}, receivePlayed{0}, invalidReceiveFrames{0};
     std::atomic_int hostBlock{0}, receiveConnections{0}, incomingRate{0}, incomingChannels{0};
@@ -47,5 +59,9 @@ private:
     int sampleRate_{48000};
     std::atomic_bool stopping_{false};
     std::thread worker_;
+    // Protege o emissor enquanto outro thread envia imagem por ele.
+    std::shared_mutex senderMutex_;
+    const void* videoApi_{};
+    void* videoSender_{};
 };
 }

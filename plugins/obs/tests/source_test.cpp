@@ -140,6 +140,38 @@ int main(int argc, char** argv) {
     obs_data_set_int(outputSettings, "channel", 13);
     auto* output = obs_source_create_private("zl_link_output", "saida", outputSettings);
     require(receives("ZL Link 13", feed), "saida principal envia o audio mixado");
+
+    // 4. Imagem: a fonte recebe o quadro da saida principal.
+    auto* videoSettings = obs_data_create();
+    auto* viewer = obs_source_create("zl_link_source", "imagem", videoSettings, nullptr);
+    obs_source_inc_active(viewer);
+    obs_source_inc_showing(viewer);
+    bool picture = false, chosen = false;
+    for (int i = 0; i < 1500 && !picture; ++i) {
+        if (!chosen && i % 20 == 0) {
+            auto* props = obs_source_properties(viewer);
+            obs_property_button_clicked(obs_properties_get(props, "refresh"), viewer);
+            auto* list = obs_properties_get(props, "ndi_source");
+            for (size_t j = 0; j < obs_property_list_item_count(list); ++j) {
+                const std::string value = obs_property_list_item_string(list, j);
+                if (value.find("ZL Link 13") != std::string::npos) {
+                    obs_data_set_string(videoSettings, "ndi_source", value.c_str()); chosen = true;
+                }
+            }
+            obs_properties_destroy(props);
+            if (chosen) obs_source_update(viewer, videoSettings);
+        }
+        if (auto* frame = obs_source_get_frame(viewer)) {
+            picture = frame->width == 64 && frame->height == 64;
+            obs_source_release_frame(viewer, frame);
+        }
+        os_sleep_ms(10);
+    }
+    require(picture, "fonte recebe a imagem da saida principal");
+    obs_source_dec_showing(viewer);
+    obs_source_dec_active(viewer);
+    obs_source_release(viewer);
+    obs_data_release(videoSettings);
     obs_source_release(output);
 
     stop = true;
@@ -149,6 +181,6 @@ int main(int argc, char** argv) {
     obs_data_release(settings); obs_data_release(filterSettings); obs_data_release(outputSettings);
     obs_wait_for_destroy_queue();
     obs_shutdown();
-    std::puts("Plugin OBS: os tres caminhos passaram");
+    std::puts("Plugin OBS: os quatro caminhos passaram");
     return 0;
 }

@@ -75,3 +75,9 @@ Um instalador, duas peças, com o mesmo motor de rede:
 - OBS 32: `...\zl-link\bin\64bit\zl-link.dll`; o instalador deve detectar a versão e não deixar as duas cópias.
 - OBS portátil: `<pasta do OBS>\plugins\zl-link\` (ignora o ProgramData).
 - Fonte: https://obsproject.com/kb/legacy-plugin-developer-info
+
+## Vídeo no plugin do OBS (29/12/2026)
+- Áudio testado no OBS real e salvo no commit ea05a34.
+- Ferramentas > ZL Link envia imagem (UYVY, resolução de saída do OBS) e áudio; opção "Enviar também a imagem".
+- Fonte ZL Link recebe imagem e áudio; a imagem é atrasada o mesmo que a fila de áudio (~90 ms).
+- Teste automático com libobs passa em 64x64 e 1080p 30 fps. Falta testar entre os dois PCs: fluidez, sincronia, CPU e 60 fps.
