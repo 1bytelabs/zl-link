@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(ZLLinkObs VERSION 0.1.0 LANGUAGES C CXX)
+project(ZLLinkObs VERSION 0.1.1 LANGUAGES C CXX)
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Windows x64 only")
 endif()
@@ -22,7 +22,7 @@ add_executable(zllink-obs-test tests/source_test.cpp "${ZL_ROOT}/shared/ndi_audi
 target_link_libraries(zllink-obs-test PRIVATE OBS::libobs avrt)
 
 foreach(target zl-link zllink-obs-window)
-    target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/generated")
+    target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/generated" "${ZL_ROOT}/shared")
     target_compile_options(${target} PRIVATE /Zc:__cplusplus /permissive-)
 endforeach()
 target_compile_features(zllink-obs-window PRIVATE cxx_std_17)

@@ -1,4 +1,5 @@
 #include "processor.h"
+#include "public_network.h"
 #include <BinaryData.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -102,6 +103,19 @@ public:
         receive.onClick = [this] { processor.setReceive(true); refresh(); repaint(); };
         about.onClick = [this] { showingAbout = !showingAbout; updateNote.clear(); refresh(); repaint(); };
 
+        addChildComponent(hint);
+        hint.setButtonText(tx("O outro computador não está recebendo o áudio? Ver como resolver"));
+        hint.setFont(font(12.0f), false, juce::Justification::centredLeft);
+        hint.setColour(juce::HyperlinkButton::textColourId, warn);
+        hint.setTooltip({});
+        hint.onClick = [this] {
+            juce::AlertWindow::showAsync(juce::MessageBoxOptions().withTitle(tx("Rede pública"))
+                .withMessage(tx(zosma::publicNetworkExplanation))
+                .withButton(tx("Abrir configurações de rede")).withButton("Fechar")
+                .withAssociatedComponent(this),
+                [](int choice) { if (choice == 1) juce::Process::openDocument("ms-settings:network", {}); });
+        };
+
         for (int i = 1; i <= 16; ++i) channel.addItem("ZL Link " + juce::String(i).paddedLeft('0', 2), i);
         channel.onChange = [this] { processor.audio.slot = juce::jmax(1, channel.getSelectedId()); };
         sources.setTextWhenNothingSelected("Escolha a fonte");
@@ -136,6 +150,7 @@ public:
     void resized() override {
         about.setBounds(370, 20, 90, 34);
         donate.setBounds(214, 20, 146, 34);
+        hint.setBounds(52, 105, 400, 16);
         send.setBounds(32, 122, 208, 36);
         receive.setBounds(240, 122, 208, 36);
         channel.setBounds(32, 196, 416, 34);
@@ -295,11 +310,15 @@ private:
         statusText = state == 3 ? (receiving ? "Erro no NDI" : tx("Erro: este canal já pode estar em uso. Escolha outro."))
             : state == 2 ? "Conectado" : !a.processing.load() ? tx("Sem áudio do programa")
             : receiving ? "Aguardando a fonte" : "Aguardando um receptor";
+        const bool blocked = publicHint.update(!receiving && state == 1);
+        hint.setVisible(blocked && !showingAbout);
     }
 
     LinkProcessor& processor;
     LinkTheme theme;
     std::unique_ptr<juce::Drawable> logo, oneByte;
+    juce::HyperlinkButton hint;
+    zosma::PublicNetworkHint publicHint;
     juce::TextButton donate { tx("♡ Apoiar o projeto") };
     juce::TextButton about { "Sobre" }, send { "Enviar" }, receive { "Receber" }, check { tx("Procurar atualização") };
     Tile site, support, licenses;

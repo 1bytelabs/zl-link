@@ -373,7 +373,7 @@ struct Source {
     }
     void update(obs_data_t* settings) {
         audio.selectSource(obs_data_get_string(settings, "ndi_source"));
-        audio.sendDb = gainFrom(settings);
+        audio.sendDb = 0.0f; // o volume é o do mixer do OBS
     }
     void start() {
         obs_source_set_async_unbuffered(source, true);
@@ -425,7 +425,6 @@ struct Source {
 };
 const char* sourceName(void*) { return "ZL Link"; }
 void sourceDefaults(obs_data_t* settings) {
-    obs_data_set_default_double(settings, "gain_db", 0.0);
     obs_data_set_default_string(settings, "ndi_source", "");
 }
 void sourceUpdate(void* data, obs_data_t* settings) { static_cast<Source*>(data)->update(settings); }
@@ -457,7 +456,6 @@ obs_properties_t* sourceProperties(void* data) {
     auto* list = obs_properties_add_list(props, "ndi_source", "Receber de", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
     fillSources(list, state);
     if (state) obs_properties_add_button2(props, "refresh", "Atualizar lista", refreshList, state);
-    obs_properties_add_float_slider(props, "gain_db", "Volume recebido (dB)", -60.0, 6.0, 0.1);
     addAbout(props);
     return props;
 }

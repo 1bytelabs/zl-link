@@ -1,5 +1,6 @@
 // Salva as telas do plugin em PNG: zllink-snapshot <pasta>
 #include "processor.h"
+#include "public_network.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <memory>
 
@@ -8,6 +9,9 @@ int main(int argc, char** argv) {
     if (argc < 2) return 1;
     const juce::File folder(juce::String::fromUTF8(argv[1]));
     LinkProcessor processor;
+    zosma::publicNetworkCheck = [] { return true; };
+    zosma::publicHintDelayMs = 0;
+    processor.audio.status = 1;
     std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
     auto save = [&](const juce::String& name) {
         const auto image = editor->createComponentSnapshot(editor->getLocalBounds());

@@ -2,6 +2,7 @@
 // Janela de Ferramentas > ZL Link, no mesmo desenho do plugin VST3.
 #include "window.h"
 #include "logos.h"
+#include "public_network.h"
 #include <QAbstractButton>
 #include <QComboBox>
 #include <QDesktopServices>
@@ -135,6 +136,8 @@ public:
             "QPushButton{background:#131e2d;color:#e8eef7;border:1px solid #263449;border-radius:8px;font:13px 'Segoe UI';padding:0;}"
             "QPushButton:hover{background:#1b2a3f;}"
             "QPushButton#support{border-color:#38c3e0;}"
+            "QPushButton#hint{background:transparent;border:none;color:#fbbf24;font:12px 'Segoe UI';text-align:left;}"
+            "QPushButton#hint:hover{background:transparent;text-decoration:underline;}"
             "QPushButton#close{background:#0e86a8;border:none;font-weight:bold;}"
             "QPushButton#close:hover{background:#1197bd;}"
             "QComboBox{background:#0c1520;color:#e8eef7;border:1px solid #263449;border-radius:8px;font:13px 'Segoe UI';padding-left:11px;}"
@@ -145,6 +148,10 @@ public:
         support->setGeometry(254, 20, 146, 34);
         about = new QPushButton("Sobre", this);
         about->setGeometry(410, 20, 90, 34);
+        hint = new QPushButton("O outro computador não está recebendo o áudio ou a imagem? Ver como resolver", this);
+        hint->setObjectName("hint");
+        hint->setGeometry(56, 108, 440, 18);
+        hint->hide();
         send = new Toggle(this);
         send->setGeometry(448, 134, 40, 22);
         video = new Toggle(this);
@@ -204,6 +211,14 @@ public:
         });
         connect(about, &QPushButton::clicked, this, [this] { showAbout(!showingAbout); });
         connect(close, &QPushButton::clicked, this, &QDialog::accept);
+        connect(hint, &QPushButton::clicked, this, [this] {
+            QMessageBox box(QMessageBox::Information, "Rede pública",
+                            QString::fromUtf8(zosma::publicNetworkExplanation), QMessageBox::NoButton, this);
+            auto* open = box.addButton("Abrir configurações de rede", QMessageBox::AcceptRole);
+            box.addButton("Fechar", QMessageBox::RejectRole);
+            box.exec();
+            if (box.clickedButton() == open) QDesktopServices::openUrl(QUrl("ms-settings:network"));
+        });
 
         showAbout(false);
         auto* timer = new QTimer(this);
@@ -214,6 +229,7 @@ public:
     void showAbout(bool value) {
         showingAbout = value;
         note.clear();
+        if (value) hint->hide();
         about->setText(value ? "Voltar" : "Sobre");
         for (QWidget* w : { static_cast<QWidget*>(support), static_cast<QWidget*>(send), static_cast<QWidget*>(video),
                             static_cast<QWidget*>(channel), static_cast<QWidget*>(volume), static_cast<QWidget*>(close) })
@@ -235,6 +251,8 @@ private:
             else if (hold[ch] > 0) --hold[ch];
             else held[ch] *= 0.9f;
         }
+        const bool blocked = publicHint.update(send->isChecked() && status == 1);
+        hint->setVisible(blocked && !showingAbout);
         if (!showingAbout) update();
     }
     void paintName(QPainter& g, int x, int y, int size) {
@@ -324,7 +342,8 @@ private:
 
     WindowHost host;
     QPixmap logo, oneByte;
-    QPushButton *support, *about, *close, *check;
+    QPushButton *support, *about, *close, *check, *hint;
+    zosma::PublicNetworkHint publicHint;
     Toggle *send, *video, *automatic;
     QComboBox* channel;
     Volume* volume;

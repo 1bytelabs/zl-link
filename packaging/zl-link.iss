@@ -1,7 +1,7 @@
 ﻿; Instalador do ZL Link no padrão ZL (Marca_ZL\Padrao_Instalador): VST3 + plugin do OBS.
 ; Compile com packaging\build.ps1.
 #define Nome    "ZL Link"
-#define Versao  "0.1.0"
+#define Versao  "0.1.1"
 #define Regra   "ZL Link (rede local)"
 
 [Setup]
