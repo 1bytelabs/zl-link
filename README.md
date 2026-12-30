@@ -58,3 +58,8 @@ O script `packaging/build.ps1` gera o instalador; o desenho da lateral usa o kit
 [GNU AGPL v3](LICENSE). O plugin do OBS é distribuído sob a [GPL v2 ou mais nova](plugins/obs/LICENSE). O NDI é um componente proprietário à parte, com termos próprios. Veja [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 NDI® é marca registrada da Vizrt NDI AB. Este projeto não é afiliado, patrocinado nem certificado pela Vizrt. [ndi.video](https://ndi.video)
+
+## Nome e logo
+O nome "ZL Link", a logo ZL e a marca 1Byte Labs pertencem à 1Byte Labs e **não fazem parte das licenças do código (GNU AGPL v3 e, no plugin do OBS, GPL v2 ou mais nova)**. O código pode ser usado, modificado e distribuído conforme essas licenças, mas uma versão modificada precisa usar outro nome e outra logo, sem dar a entender que é oficial. Compartilhar o instalador oficial, sem alterações, é permitido.
+
+Os componentes de terceiros, como o NDI, o JUCE, o OBS Studio e o Qt, mantêm as próprias licenças e marcas. Veja [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
