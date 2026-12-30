@@ -89,3 +89,4 @@ Um instalador, duas peças, com o mesmo motor de rede:
 
 - **Pendente (29/12/2026):** ao instalar, a barra de tarefas trava por uns 15 s (relatado pelo usuário; o mesmo acontece no instalador do ZL Transmitter). Causa ainda não investigada.
 - Envio pelo menu: a imagem espera o áudio mixado do mesmo instante (até 64 quadros). Falta medir a sincronia entre os dois PCs.
+- Janela própria (Qt) no menu Ferramentas do OBS (window.cpp), com envio, medidor, volume, Apoiar e Sobre. Compilar precisa do qt6 do obs-deps em .obs-template\.deps\qt6. Falta testar no OBS real e no 32.

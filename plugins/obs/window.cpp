@@ -1,0 +1,339 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Janela de Ferramentas > ZL Link, no mesmo desenho do plugin VST3.
+#include "window.h"
+#include "logos.h"
+#include <QAbstractButton>
+#include <QComboBox>
+#include <QDesktopServices>
+#include <QDialog>
+#include <QListView>
+#include <QMessageBox>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPushButton>
+#include <QTimer>
+#include <QUrl>
+#include <algorithm>
+#include <cmath>
+
+namespace {
+const QColor page(0x0c1520), card(0x131e2d), line(0x263449), ink(0xe8eef7), muted(0x9fb0c6),
+    accent(0x38c3e0), deep(0x0e86a8), good(0x34d399), warn(0xfbbf24), bad(0xf87171);
+
+QFont uiFont(int pixels, bool bold = false) {
+    QFont f("Segoe UI");
+    f.setPixelSize(pixels);
+    f.setBold(bold);
+    return f;
+}
+void panel(QPainter& g, const QRectF& area, const QColor& fill, const QColor& border, double radius = 10) {
+    g.setPen(QPen(border, 1));
+    g.setBrush(fill);
+    g.drawRoundedRect(area.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+}
+void label(QPainter& g, const QString& value, const QRectF& area, int size = 13, const QColor& colour = ink,
+          int align = Qt::AlignLeft | Qt::AlignVCenter, bool bold = false) {
+    g.setPen(colour);
+    g.setFont(uiFont(size, bold));
+    g.drawText(area, align, value);
+}
+QPixmap svg(const unsigned char* data, unsigned size) {
+    QPixmap image;
+    image.loadFromData(data, size, "SVG");
+    return image;
+}
+
+// Chave de ligar e desligar.
+class Toggle final : public QAbstractButton {
+public:
+    explicit Toggle(QWidget* parent) : QAbstractButton(parent) {
+        setCheckable(true);
+        setCursor(Qt::PointingHandCursor);
+    }
+    void paintEvent(QPaintEvent*) override {
+        QPainter g(this);
+        g.setRenderHint(QPainter::Antialiasing);
+        g.setPen(Qt::NoPen);
+        g.setBrush(isChecked() ? deep : line);
+        g.drawRoundedRect(QRectF(0, 0, 40, 22), 11, 11);
+        g.setBrush(isEnabled() ? QColor(Qt::white) : muted);
+        g.drawEllipse(QRectF(isChecked() ? 21 : 3, 3, 16, 16));
+    }
+};
+
+// Volume da esquerda para a direita, com marca no 0 dB; duplo clique volta ao 0.
+class Volume final : public QWidget {
+public:
+    using QWidget::QWidget;
+    double value = 0.0;
+    std::function<void(double)> changed;
+    static constexpr double low = -60.0, high = 6.0;
+    // Metade do trilho corresponde a -12 dB, como no plugin VST3.
+    static double skew() { return std::log(0.5) / std::log((-12.0 - low) / (high - low)); }
+    double position(double db) const { return 10 + (width() - 20) * std::pow((db - low) / (high - low), skew()); }
+    void paintEvent(QPaintEvent*) override {
+        QPainter g(this);
+        g.setRenderHint(QPainter::Antialiasing);
+        const double middle = height() / 2.0, x = position(value);
+        g.setPen(Qt::NoPen);
+        g.setBrush(page);
+        g.drawRoundedRect(QRectF(0, middle - 4, width(), 8), 4, 4);
+        g.setBrush(deep);
+        g.drawRoundedRect(QRectF(0, middle - 4, x, 8), 4, 4);
+        g.fillRect(QRectF(position(0) - 1, middle - 13, 2, 26), muted);
+        g.setBrush(Qt::white);
+        g.setPen(QPen(accent, 3));
+        g.drawEllipse(QPointF(x, middle), 8, 8);
+    }
+    void mousePressEvent(QMouseEvent* e) override { drag(e->position().x()); }
+    void mouseMoveEvent(QMouseEvent* e) override { drag(e->position().x()); }
+    void mouseDoubleClickEvent(QMouseEvent*) override { set(0.0); }
+    void drag(double x) {
+        const double p = std::clamp((x - 10) / (width() - 20), 0.0, 1.0);
+        set(std::round((low + (high - low) * std::pow(p, 1.0 / skew())) * 10) / 10);
+    }
+    void set(double db) {
+        value = db;
+        update();
+        if (changed) changed(db);
+    }
+};
+
+// Os três cartões da aba Sobre.
+class Tile final : public QAbstractButton {
+public:
+    Tile(QWidget* parent, const QString& title, const QString& subtitle, const QColor& border,
+         const QPixmap& image, const QString& symbol)
+        : QAbstractButton(parent), sub(subtitle), outline(border), icon(image), glyph(symbol) {
+        setText(title);
+        setCursor(Qt::PointingHandCursor);
+    }
+    void paintEvent(QPaintEvent*) override {
+        QPainter g(this);
+        g.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+        panel(g, rect(), underMouse() ? card.lighter(120) : card, outline);
+        if (!icon.isNull()) g.drawPixmap(QRect((width() - 28) / 2, 10, 28, 28), icon);
+        else label(g, glyph, QRectF(0, 10, width(), 28), 22, accent, Qt::AlignCenter);
+        label(g, this->QAbstractButton::text(), QRectF(0, 46, width(), 18), 13, ink, Qt::AlignCenter, true);
+        label(g, sub, QRectF(0, 64, width(), 16), 11, muted, Qt::AlignCenter);
+    }
+private:
+    QString sub;
+    QColor outline;
+    QPixmap icon;
+    QString glyph;
+};
+
+class Window final : public QDialog {
+public:
+    Window(QWidget* parent, WindowHost value) : QDialog(parent), host(std::move(value)),
+        logo(svg(zlLogoSvg, sizeof(zlLogoSvg))), oneByte(svg(oneByteSvg, sizeof(oneByteSvg))) {
+        setWindowTitle("ZL Link - envio");
+        setWindowFlag(Qt::WindowContextHelpButtonHint, false);
+        setFixedSize(520, 566);
+        setStyleSheet(
+            "QPushButton{background:#131e2d;color:#e8eef7;border:1px solid #263449;border-radius:8px;font:13px 'Segoe UI';padding:0;}"
+            "QPushButton:hover{background:#1b2a3f;}"
+            "QPushButton#support{border-color:#38c3e0;}"
+            "QPushButton#close{background:#0e86a8;border:none;font-weight:bold;}"
+            "QPushButton#close:hover{background:#1197bd;}"
+            "QComboBox{background:#0c1520;color:#e8eef7;border:1px solid #263449;border-radius:8px;font:13px 'Segoe UI';padding-left:11px;}"
+            "QComboBox QAbstractItemView{background:#131e2d;color:#e8eef7;border:1px solid #263449;selection-background-color:#0e86a8;}");
+
+        support = new QPushButton("♡ Apoiar o projeto", this);
+        support->setObjectName("support");
+        support->setGeometry(254, 20, 146, 34);
+        about = new QPushButton("Sobre", this);
+        about->setGeometry(410, 20, 90, 34);
+        send = new Toggle(this);
+        send->setGeometry(448, 134, 40, 22);
+        video = new Toggle(this);
+        video->setGeometry(448, 182, 40, 22);
+        channel = new QComboBox(this);
+        channel->setView(new QListView(channel));
+        channel->setGeometry(32, 246, 456, 34);
+        for (int i = 1; i <= 16; ++i) channel->addItem(QString("ZL Link %1").arg(i, 2, 10, QChar('0')), i);
+        volume = new Volume(this);
+        volume->setGeometry(32, 422, 356, 30);
+        close = new QPushButton("Fechar", this);
+        close->setObjectName("close");
+        close->setGeometry(32, 494, 456, 40);
+
+        check = new QPushButton("Procurar atualização", this);
+        check->setGeometry(320, 212, 148, 34);
+        automatic = new Toggle(this); // desligado até existir a busca
+        automatic->setGeometry(428, 288, 40, 22);
+        automatic->setEnabled(false);
+        site = new Tile(this, "Site", "1bytelabs.com.br", line, oneByte, {});
+        site->setGeometry(36, 344, 144, 92);
+        donate = new Tile(this, "Apoiar o projeto", "Pelo LivePix", accent, {}, "♡");
+        donate->setGeometry(188, 344, 144, 92);
+        licenses = new Tile(this, "Licenças", "Componentes", line, {}, "≡");
+        licenses->setGeometry(340, 344, 144, 92);
+
+        for (auto* button : findChildren<QPushButton*>()) {
+            button->setAutoDefault(false);
+            button->setCursor(Qt::PointingHandCursor);
+        }
+
+        const auto state = host.read();
+        send->setChecked(state.enabled);
+        video->setChecked(state.video);
+        channel->setCurrentIndex(std::clamp(state.channel, 1, 16) - 1);
+        volume->value = state.gainDb;
+
+        auto save = [this] {
+            host.write({ send->isChecked(), video->isChecked(), channel->currentData().toInt(), volume->value });
+            update();
+        };
+        connect(send, &QAbstractButton::clicked, this, save);
+        connect(video, &QAbstractButton::clicked, this, save);
+        connect(channel, &QComboBox::activated, this, save);
+        volume->changed = [save](double) { save(); };
+        const auto donateLink = [] { QDesktopServices::openUrl(QUrl("https://livepix.gg/1bytelabs")); };
+        connect(support, &QPushButton::clicked, this, donateLink);
+        connect(donate, &QAbstractButton::clicked, this, donateLink);
+        connect(site, &QAbstractButton::clicked, this, [] { QDesktopServices::openUrl(QUrl("https://1bytelabs.com.br")); });
+        connect(licenses, &QAbstractButton::clicked, this, [this] {
+            QMessageBox::information(this, "Licenças",
+                "OBS Studio / libobs (GPLv2 ou mais nova)\nQt (LGPLv3)\nNDI SDK: https://ndi.link/ndisdk_license\nhttps://ndi.video");
+        });
+        connect(check, &QPushButton::clicked, this, [this] {
+            note = "A busca de atualização ainda não está disponível.";
+            update();
+        });
+        connect(about, &QPushButton::clicked, this, [this] { showAbout(!showingAbout); });
+        connect(close, &QPushButton::clicked, this, &QDialog::accept);
+
+        showAbout(false);
+        auto* timer = new QTimer(this);
+        connect(timer, &QTimer::timeout, this, [this] { tick(); });
+        timer->start(33);
+    }
+
+    void showAbout(bool value) {
+        showingAbout = value;
+        note.clear();
+        about->setText(value ? "Voltar" : "Sobre");
+        for (QWidget* w : { static_cast<QWidget*>(support), static_cast<QWidget*>(send), static_cast<QWidget*>(video),
+                            static_cast<QWidget*>(channel), static_cast<QWidget*>(volume), static_cast<QWidget*>(close) })
+            w->setVisible(!value);
+        for (QWidget* w : { static_cast<QWidget*>(check), static_cast<QWidget*>(automatic), static_cast<QWidget*>(site),
+                            static_cast<QWidget*>(donate), static_cast<QWidget*>(licenses) })
+            w->setVisible(value);
+        update();
+    }
+
+private:
+    void tick() {
+        if (!isVisible()) return;
+        float peaks[2] {};
+        status = host.meter(peaks[0], peaks[1]);
+        for (int ch = 0; ch < 2; ++ch) {
+            level[ch] = std::max(peaks[ch], level[ch] * 0.85f);
+            if (peaks[ch] >= held[ch]) { held[ch] = peaks[ch]; hold[ch] = 45; }
+            else if (hold[ch] > 0) --hold[ch];
+            else held[ch] *= 0.9f;
+        }
+        if (!showingAbout) update();
+    }
+    void paintName(QPainter& g, int x, int y, int size) {
+        g.setFont(uiFont(size, true));
+        g.setPen(ink);
+        g.drawText(QPoint(x, y), "ZL ");
+        const int offset = g.fontMetrics().horizontalAdvance("ZL ");
+        g.setPen(accent);
+        g.drawText(QPoint(x + offset, y), "Link");
+    }
+    void paintEvent(QPaintEvent*) override {
+        QPainter g(this);
+        g.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+        g.fillRect(rect(), page);
+        g.drawPixmap(QRect(20, 18, 38, 38), logo);
+        paintName(g, 70, 46, 23);
+        if (showingAbout) paintAbout(g);
+        else paintMain(g);
+    }
+    void paintMain(QPainter& g) {
+        panel(g, QRectF(16, 72, 488, 478), card, card);
+        g.setPen(Qt::NoPen);
+        g.setBrush(!send->isChecked() ? muted : status == 3 ? bad : status == 2 ? good : warn);
+        g.drawEllipse(QRectF(36, 92, 12, 12));
+        label(g, !send->isChecked() ? "Envio desligado" : status == 3 ? "Erro: este canal já pode estar em uso. Escolha outro."
+                : status == 2 ? "Enviando · conectado" : "Aguardando quem receba", QRectF(56, 88, 440, 20));
+        label(g, "Enviar a saída principal", QRectF(32, 128, 380, 18), 13, ink, Qt::AlignLeft | Qt::AlignVCenter, true);
+        label(g, "A tela ao vivo e o áudio mixado", QRectF(32, 147, 380, 16), 11, muted);
+        label(g, "Enviar também a imagem", QRectF(32, 176, 380, 18), 13, ink, Qt::AlignLeft | Qt::AlignVCenter, true);
+        label(g, "Desligado, envia só o áudio", QRectF(32, 195, 380, 16), 11, muted);
+        label(g, "Enviar como", QRectF(32, 224, 300, 18));
+        label(g, "Sinal de saída", QRectF(32, 300, 300, 18));
+        for (int ch = 0; ch < 2; ++ch) paintMeter(g, ch, 326 + ch * 18);
+        for (int db : { -48, -36, -24, -12, -6, 0 }) {
+            const double x = 52 + 436.0 * (db + 60) / 60.0;
+            label(g, QString::number(db), QRectF(db == 0 ? x - 30 : x - 20, 362, db == 0 ? 30 : 40, 14), 10, muted,
+                 db == 0 ? Qt::AlignRight : Qt::AlignHCenter);
+        }
+        label(g, "Volume enviado", QRectF(32, 400, 300, 18));
+        panel(g, QRectF(408, 423, 80, 28), page, line, 5);
+        label(g, QString::number(volume->value, 'f', 1) + " dB", QRectF(408, 423, 80, 28), 13, ink, Qt::AlignCenter);
+        label(g, "0 dB", QRectF(32 + volume->position(0) - 20, 454, 40, 14), 10, muted, Qt::AlignHCenter);
+    }
+    static double meterPosition(float amplitude) {
+        const double db = amplitude > 0 ? 20 * std::log10(amplitude) : -60;
+        return std::clamp((db + 60) / 60, 0.0, 1.0);
+    }
+    // Verde até -18 dB, amarelo até -3 dB, vermelho acima; o traço é o pico recente.
+    void paintMeter(QPainter& g, int ch, int y) {
+        label(g, ch == 0 ? "E" : "D", QRectF(32, y - 3, 16, 17), 11, muted);
+        const QRectF bar(52, y, 436, 11);
+        g.setPen(Qt::NoPen);
+        g.setBrush(page);
+        g.drawRoundedRect(bar, 3, 3);
+        const double fill = meterPosition(level[ch]);
+        const double stops[] { 0.0, 0.70, 0.95, 1.0 };
+        const QColor colours[] { good, warn, bad };
+        for (int i = 0; i < 3; ++i) {
+            const double to = std::min(fill, stops[i + 1]);
+            if (to <= stops[i]) break;
+            g.fillRect(QRectF(bar.x() + bar.width() * stops[i], y, bar.width() * (to - stops[i]), 11), colours[i]);
+        }
+        const double peak = meterPosition(held[ch]);
+        if (peak > 0) g.fillRect(QRectF(bar.x() + bar.width() * peak - 3, y, 3, 11), peak > 0.95 ? bad : peak > 0.70 ? warn : good);
+    }
+    void paintAbout(QPainter& g) {
+        panel(g, QRectF(16, 78, 488, 104), card, line, 12);
+        g.drawPixmap(QRect(36, 94, 72, 72), logo);
+        paintName(g, 124, 119, 22);
+        panel(g, QRectF(232, 102, 88, 21), page, line);
+        label(g, "Versão " ZL_VERSION, QRectF(232, 102, 88, 21), 10, muted, Qt::AlignCenter);
+        label(g, "Imagem e áudio pela sua rede local.", QRectF(124, 136, 370, 18), 13, muted);
+
+        panel(g, QRectF(16, 194, 488, 138), card, line, 12);
+        label(g, "Atualizações", QRectF(36, 211, 250, 18), 13, ink, Qt::AlignLeft | Qt::AlignVCenter, true);
+        label(g, "Você está usando a versão " ZL_VERSION ".", QRectF(36, 230, 260, 18), 12, muted);
+        g.fillRect(QRectF(34, 264, 452, 1), line);
+        if (!note.isEmpty()) label(g, note, QRectF(36, 288, 380, 18), 12, warn);
+        else {
+            label(g, "Procurar ao abrir o OBS", QRectF(36, 280, 300, 18), 13, muted);
+            label(g, "Só avisa; nada é instalado sem você mandar.", QRectF(36, 299, 340, 18), 12, muted);
+        }
+        g.drawPixmap(QRect(188, 454, 16, 16), oneByte);
+        label(g, "Um produto 1Byte Labs", QRectF(210, 453, 200, 18), 12, muted);
+        label(g, "NDI® é marca da Vizrt NDI AB, sem afiliação com este programa.", QRectF(16, 478, 488, 16), 10, muted, Qt::AlignCenter);
+    }
+
+    WindowHost host;
+    QPixmap logo, oneByte;
+    QPushButton *support, *about, *close, *check;
+    Toggle *send, *video, *automatic;
+    QComboBox* channel;
+    Volume* volume;
+    Tile *site, *donate, *licenses;
+    QString note;
+    bool showingAbout = false;
+    int status = 0, hold[2] {};
+    float level[2] {}, held[2] {};
+};
+}
+
+QDialog* createZlWindow(QWidget* parent, WindowHost host) { return new Window(parent, std::move(host)); }

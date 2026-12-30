@@ -1,0 +1,13 @@
+# Embute as logos SVG no plugin, para não depender de arquivos ao lado dele.
+function(zl_logos output)
+    set(text "#pragma once\n")
+    foreach(pair "zlLogoSvg=ZL-Link-ZL.svg" "oneByteSvg=1Byte-Labs-simbolo.svg")
+        string(REPLACE "=" ";" pair "${pair}")
+        list(GET pair 0 name)
+        list(GET pair 1 file)
+        file(READ "${ZL_ROOT}/marca/${file}" hex HEX)
+        string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," bytes "${hex}")
+        string(APPEND text "static const unsigned char ${name}[] = {${bytes}};\n")
+    endforeach()
+    file(WRITE "${output}" "${text}")
+endfunction()

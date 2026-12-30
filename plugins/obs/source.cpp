@@ -5,6 +5,10 @@
 #include <util/platform.h>
 #include <media-io/video-io.h>
 #include "ndi_audio.h"
+#include "window.h"
+#include <QDialog>
+#include <QMainWindow>
+#include <QPointer>
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -215,7 +219,7 @@ void saveMainOutput(obs_data_t* settings) {
     bfree(folder);
     bfree(file);
 }
-// O OBS desenha a janela de propriedades desta fonte oculta: é a tela do menu Ferramentas.
+// Fonte oculta que guarda e aplica a configuração da janela do menu Ferramentas.
 void* mainCreate(obs_data_t* settings, obs_source_t*) {
     applyMainOutput(settings);
     static int marker;
@@ -247,7 +251,9 @@ void createMainSettings() {
     mainSettingsSource = obs_source_create_private("zl_link_output", "ZL Link - envio", settings);
     obs_data_release(settings);
 }
+QPointer<QDialog> mainWindow;
 void releaseMainSettings() {
+    delete mainWindow.data();
     stopMainOutput();
     obs_source_release(mainSettingsSource);
     mainSettingsSource = nullptr;
@@ -256,9 +262,36 @@ void frontendEvent(obs_frontend_event event, void*) {
     if (event == OBS_FRONTEND_EVENT_FINISHED_LOADING) createMainSettings();
     else if (event == OBS_FRONTEND_EVENT_EXIT) releaseMainSettings();
 }
+SendState readMain() {
+    obs_data_t* data = obs_source_get_settings(mainSettingsSource);
+    SendState state { obs_data_get_bool(data, "enabled"), obs_data_get_bool(data, "video"),
+                      static_cast<int>(obs_data_get_int(data, "channel")), gainFrom(data) };
+    obs_data_release(data);
+    return state;
+}
+void writeMain(const SendState& state) {
+    obs_data_t* data = obs_data_create();
+    obs_data_set_bool(data, "enabled", state.enabled);
+    obs_data_set_bool(data, "video", state.video);
+    obs_data_set_int(data, "channel", state.channel);
+    obs_data_set_double(data, "gain_db", state.gainDb);
+    obs_source_update(mainSettingsSource, data); // chama mainUpdate, que aplica e salva
+    obs_data_release(data);
+}
 void openMainSettings(void*) {
     createMainSettings();
-    obs_frontend_open_source_properties(mainSettingsSource);
+    if (!mainWindow) {
+        auto* parent = static_cast<QMainWindow*>(obs_frontend_get_main_window());
+        mainWindow = createZlWindow(parent, { readMain, writeMain, [](float& left, float& right) {
+            if (!mainSender) return 0;
+            left = mainSender->audio.peaks[0].exchange(0.f);
+            right = mainSender->audio.peaks[1].exchange(0.f);
+            return static_cast<int>(mainSender->audio.status.load());
+        } });
+    }
+    mainWindow->show();
+    mainWindow->raise();
+    mainWindow->activateWindow();
 }
 
 // ---- Fonte: recebe ----
