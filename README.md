@@ -1,46 +1,55 @@
-# 1Byte Labs Audio 0.4.1
+# ZL Link
 
-[**Baixar a versão mais recente**](https://github.com/1bytelabs/1bytelabs-audio/releases/latest)
+<picture>
+  <img src="assets/capa.png" alt="ZL Link — 1Byte Labs">
+</picture>
 
-Plugin VST2 para envio e recepção de áudio NDI em hosts compatíveis, com fonte nativa para OBS Studio. Windows x64.
+Envie áudio e imagem entre computadores pela rede local: do Reaper (ou outro programa com VST3) para o OBS, de um OBS para outro, ou entre dois Reapers.
 
-## Escolha como instalar
+Gratuito e de código aberto.
 
-- **1ByteLabs-Audio-0.4.1-Setup-x64.exe**: escolha VST2, fonte OBS ou ambos. O instalador tenta localizar o OBS e permite escolher outra instalação, incluindo portable.
-- **1ByteLabs-Audio-0.4.1-VST2-Manual-x64.zip**: somente o VST2, runtime NDI e avisos. Extraia na pasta de VST2, por padrão C:\Program Files\VSTPlugins\1Byte Labs.
-- **1ByteLabs-Audio-0.4.1-OBS-Manual-x64.zip**: somente os arquivos da fonte OBS. Extraia na raiz do OBS instalado ou portable, mantendo as pastas obs-plugins e data.
+**[Baixar o instalador](https://github.com/1bytelabs/zl-link/releases/latest)** · [Apoiar o projeto](https://livepix.gg/1bytelabs) · [1bytelabs.com.br](https://1bytelabs.com.br)
 
-Feche os programas que usam o plugin e o OBS antes de atualizar. O runtime NDI já acompanha os componentes.
+## O que faz
+- Plugin VST3 que envia ou recebe áudio, com medidor de sinal e volume próprio
+- No OBS, **Ferramentas → ZL Link** envia a tela ao vivo e o áudio mixado, em sincronia
+- No OBS, a fonte **ZL Link** recebe imagem e áudio, e o filtro **ZL Link** envia uma única fonte
+- Até 16 canais, com reconexão automática
+- Instalador único, que também libera o firewall em redes particulares
 
-## Receber diretamente no OBS
+## Requisitos
+- Windows 10 ou 11, 64 bits
+- OBS Studio 32 ou mais novo (para o plugin do OBS)
+- Computadores na mesma rede local, marcada como **Particular** no Windows. Cabo de rede é o recomendado; no Wi-Fi, use uma conexão estável de 5 GHz.
 
-Requer OBS 31.1+ x64. Em **Fontes → + → 1Byte Labs Audio**, use **Atualizar fontes**, selecione o transmissor e confirme. Não precisa de microfone ou filtro VST nesse fluxo. O volume aparece nas propriedades da fonte e no mixer do OBS.
+O instalador ainda não tem assinatura digital: o Windows pode mostrar o aviso "O Windows protegeu o computador". Baixe somente pela página de versões deste repositório.
 
-## Usar o VST2
+No Reaper, ao receber em uma faixa sem som próprio, arme a faixa: assim o Reaper não fecha o áudio quando fica em segundo plano.
 
-Adicione **1Byte Labs Audio** em um programa de 64 bits compatível com plugins VST2 e escolha **Enviar** ou **Receber** na mesma janela.
+## Compilar
+Precisa do Visual Studio 2022 (C++), do CMake e, para o instalador, do Inno Setup 6.
 
-REAPER e o filtro VST 2.x do OBS são exemplos testados. No OBS, o filtro precisa estar em uma fonte de áudio ativa; para receber sem essa dependência, use a fonte nativa.
+O runtime do NDI não fica no repositório. Coloque `Processing.NDI.Lib.x64.dll`, do [NDI SDK](https://ndi.video), em `third_party/ndi/runtime/`.
 
-Em Enviar, o fader altera somente o sinal NDI. Em Receber, o áudio selecionado substitui a entrada. Desligar a recepção deixa a saída silenciosa; usar o bypass do host volta a passar a entrada local.
+```powershell
+cmake -S plugins/vst3 -B build-vst3 -A x64
+```
+```powershell
+cmake --build build-vst3 --config Release
+```
 
-O modo, fonte, ganho e estado são armazenados pelo projeto ou pela coleção de cenas do host. Uma fonte ou instância nova começa com as opções padrão. Projetos antigos 0.2.x restauram em Enviar com seu ganho e número de fonte.
+O plugin do OBS precisa de `libobs`, `obs-frontend-api` e do Qt 6 do [obs-deps](https://github.com/obsproject/obs-deps), informados em `CMAKE_PREFIX_PATH`:
 
-## Diagnóstico e informações
+```powershell
+cmake -S plugins/obs -B build-obs -A x64 "-DCMAKE_PREFIX_PATH=<pastas do kit do OBS>"
+```
+```powershell
+cmake --build build-obs --config Release
+```
 
-O botão **Diagnóstico NDI** do VST2 mostra a conexão e o processamento do host. Na mensagem, Ctrl+C copia o relatório.
+O script `packaging/build.ps1` gera o instalador; o desenho da lateral usa o kit de marca da 1Byte Labs, que não faz parte deste repositório.
 
-O link **1bytelabs.com.br** abre o site no navegador ao ser clicado. No OBS, fica somente nas propriedades da fonte.
+## Licença
+[GNU AGPL v3](LICENSE). O plugin do OBS é distribuído sob a [GPL v2 ou mais nova](plugins/obs/LICENSE). O NDI é um componente proprietário à parte, com termos próprios. Veja [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Site: https://1bytelabs.com.br
-
-## Código e compilação
-
-- `plugins/vst2`: plugin Enviar/Receber para hosts compatíveis com VST2 de 64 bits.
-- `plugins/obs`: fonte nativa do OBS.
-- `shared`: backend NDI, filas de áudio, ganho e testes compartilhados.
-- `packaging/windows.iss`: instalador com componentes opcionais.
-- `third_party/ndi/include`: cabeçalhos do NDI SDK.
-- `.github/workflows/build-windows.yml`: compilação, testes e empacotamento.
-
-A aba **Actions** gera o instalador e os dois ZIPs manuais. Consulte [docs/BUILD.md](docs/BUILD.md) para compilar e [docs/ORIGIN.md](docs/ORIGIN.md) para a origem da migração. A implementação atual atende Windows x64; macOS ainda não está implementado.
+NDI® é marca registrada da Vizrt NDI AB. Este projeto não é afiliado, patrocinado nem certificado pela Vizrt. [ndi.video](https://ndi.video)
