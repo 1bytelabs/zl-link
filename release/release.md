@@ -5,10 +5,12 @@
 ### Novidades
 - Aviso quando a rede marcada como Pública pode estar impedindo o envio, com atalho para as configurações de rede
 - Na fonte do OBS, o volume passa a ser o do mixer do próprio OBS
+- Procurar atualização pelo próprio plugin, no VST3 e no OBS
 
 ### Como instalar
 1. Baixe `ZLLink-Setup-0.1.1.exe` em **Assets**, abaixo.
 2. Execute o instalador e aceite o pedido de administrador do Windows.
+3. Se já tiver uma versão antiga, abra o programa e use **Sobre → Procurar atualização**.
 
 ### Capturas
 ![O envio no OBS e o plugin VST3 no Reaper.](https://raw.githubusercontent.com/1bytelabs/zl-link/main/assets/plugins.png)

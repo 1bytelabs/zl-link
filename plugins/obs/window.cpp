@@ -3,6 +3,7 @@
 #include "window.h"
 #include "logos.h"
 #include "public_network.h"
+#include "update_check.h"
 #include <QAbstractButton>
 #include <QComboBox>
 #include <QDesktopServices>
@@ -168,9 +169,9 @@ public:
 
         check = new QPushButton("Procurar atualização", this);
         check->setGeometry(320, 212, 148, 34);
-        automatic = new Toggle(this); // desligado até existir a busca
+        automatic = new Toggle(this);
         automatic->setGeometry(428, 288, 40, 22);
-        automatic->setEnabled(false);
+        automatic->setChecked(zosma::autoCheckEnabled());
         site = new Tile(this, "Site", "1bytelabs.com.br", line, oneByte, {});
         site->setGeometry(36, 344, 144, 92);
         donate = new Tile(this, "Apoiar o projeto", "Pelo LivePix", accent, {}, "♡");
@@ -206,9 +207,12 @@ public:
                 "OBS Studio / libobs (GPLv2 ou mais nova)\nQt (LGPLv3)\nNDI SDK: https://ndi.link/ndisdk_license\nhttps://ndi.video");
         });
         connect(check, &QPushButton::clicked, this, [this] {
-            note = "A busca de atualização ainda não está disponível.";
+            if (updates.state() == zosma::UpdateCheck::available) QDesktopServices::openUrl(QUrl(zosma::releasesPage));
+            else updates.start(ZL_VERSION);
             update();
         });
+        connect(automatic, &QAbstractButton::clicked, this, [this] { zosma::setAutoCheck(automatic->isChecked()); });
+        if (automatic->isChecked()) updates.start(ZL_VERSION);
         connect(about, &QPushButton::clicked, this, [this] { showAbout(!showingAbout); });
         connect(close, &QPushButton::clicked, this, &QDialog::accept);
         connect(hint, &QPushButton::clicked, this, [this] {
@@ -228,9 +232,9 @@ public:
 
     void showAbout(bool value) {
         showingAbout = value;
-        note.clear();
         if (value) hint->hide();
         about->setText(value ? "Voltar" : "Sobre");
+        shownUpdate = -1;
         for (QWidget* w : { static_cast<QWidget*>(support), static_cast<QWidget*>(send), static_cast<QWidget*>(video),
                             static_cast<QWidget*>(channel), static_cast<QWidget*>(volume), static_cast<QWidget*>(close) })
             w->setVisible(!value);
@@ -253,7 +257,15 @@ private:
         }
         const bool blocked = publicHint.update(send->isChecked() && status == 1);
         hint->setVisible(blocked && !showingAbout);
-        if (!showingAbout) update();
+        if (shownUpdate != updates.state()) {
+            shownUpdate = updates.state();
+            const bool newer = shownUpdate == zosma::UpdateCheck::available;
+            about->setText(showingAbout ? "Voltar" : newer ? "Nova versão" : "Sobre");
+            about->setStyleSheet(newer && !showingAbout ? "border-color:#38c3e0;" : "");
+            check->setText(newer ? "Baixar" : "Procurar atualização");
+            check->setEnabled(shownUpdate != zosma::UpdateCheck::checking);
+        }
+        update();
     }
     void paintName(QPainter& g, int x, int y, int size) {
         g.setFont(uiFont(size, true));
@@ -327,14 +339,18 @@ private:
         label(g, "Imagem e áudio pela sua rede local.", QRectF(124, 136, 370, 18), 13, muted);
 
         panel(g, QRectF(16, 194, 488, 138), card, line, 12);
-        label(g, "Atualizações", QRectF(36, 211, 250, 18), 13, ink, Qt::AlignLeft | Qt::AlignVCenter, true);
-        label(g, "Você está usando a versão " ZL_VERSION ".", QRectF(36, 230, 260, 18), 12, muted);
+        const auto state = updates.state();
+        const bool newer = state == zosma::UpdateCheck::available, broken = state == zosma::UpdateCheck::failed;
+        label(g, newer ? "Versão nova disponível: " + QString::fromStdString(updates.version())
+                  : state == zosma::UpdateCheck::checking ? QString("Procurando…")
+                  : state == zosma::UpdateCheck::current ? QString("Você está na versão mais recente")
+                  : broken ? QString("Não foi possível procurar agora") : QString("Atualizações"),
+              QRectF(36, 211, 280, 18), 13, newer ? accent : broken ? warn : ink, Qt::AlignLeft | Qt::AlignVCenter, true);
+        label(g, broken ? "Verifique a internet e tente de novo." : "Você está usando a versão " ZL_VERSION ".",
+              QRectF(36, 230, 280, 18), 12, muted);
         g.fillRect(QRectF(34, 264, 452, 1), line);
-        if (!note.isEmpty()) label(g, note, QRectF(36, 288, 380, 18), 12, warn);
-        else {
-            label(g, "Procurar ao abrir o OBS", QRectF(36, 280, 300, 18), 13, muted);
-            label(g, "Só avisa; nada é instalado sem você mandar.", QRectF(36, 299, 340, 18), 12, muted);
-        }
+        label(g, "Procurar ao abrir o OBS", QRectF(36, 280, 300, 18), 13, muted);
+        label(g, "Só avisa; nada é instalado sem você mandar.", QRectF(36, 299, 340, 18), 12, muted);
         g.drawPixmap(QRect(188, 454, 16, 16), oneByte);
         label(g, "Um produto 1Byte Labs", QRectF(210, 453, 200, 18), 12, muted);
         label(g, "NDI® é marca da Vizrt NDI AB, sem afiliação com este programa.", QRectF(16, 478, 488, 16), 10, muted, Qt::AlignCenter);
@@ -344,11 +360,12 @@ private:
     QPixmap logo, oneByte;
     QPushButton *support, *about, *close, *check, *hint;
     zosma::PublicNetworkHint publicHint;
+    zosma::UpdateCheck updates;
+    int shownUpdate = -1;
     Toggle *send, *video, *automatic;
     QComboBox* channel;
     Volume* volume;
     Tile *site, *donate, *licenses;
-    QString note;
     bool showingAbout = false;
     int status = 0, hold[2] {};
     float level[2] {}, held[2] {};

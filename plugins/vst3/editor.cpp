@@ -1,5 +1,6 @@
 #include "processor.h"
 #include "public_network.h"
+#include "update_check.h"
 #include <BinaryData.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -42,6 +43,17 @@ struct LinkTheme final : juce::LookAndFeel_V4 {
         g.fillEllipse(knob);
         g.setColour(accent);
         g.drawEllipse(knob.reduced(1.5f), 3.0f);
+    }
+};
+
+// Chave de ligar e desligar.
+struct Switch final : juce::Button {
+    Switch() : juce::Button("Procurar ao abrir") { setClickingTogglesState(true); setMouseCursor(juce::MouseCursor::PointingHandCursor); }
+    void paintButton(juce::Graphics& g, bool, bool) override {
+        g.setColour(getToggleState() ? deep : line);
+        g.fillRoundedRectangle(0.0f, 0.0f, 40.0f, 22.0f, 11.0f);
+        g.setColour(juce::Colours::white);
+        g.fillEllipse(getToggleState() ? 21.0f : 3.0f, 3.0f, 16.0f, 16.0f);
     }
 };
 
@@ -93,7 +105,7 @@ public:
         setLookAndFeel(&theme);
 
         for (auto* c : std::initializer_list<juce::Component*> { &about, &donate, &send, &receive, &channel, &sources, &gain,
-                 &check, &site, &support, &licenses })
+                 &check, &automatic, &site, &support, &licenses })
             addAndMakeVisible(c);
 
         donate.setColour(juce::TextButton::buttonColourId, card);
@@ -101,7 +113,7 @@ public:
         donate.onClick = [] { juce::URL("https://livepix.gg/1bytelabs").launchInDefaultBrowser(); };
         send.onClick = [this] { processor.setReceive(false); refresh(); repaint(); };
         receive.onClick = [this] { processor.setReceive(true); refresh(); repaint(); };
-        about.onClick = [this] { showingAbout = !showingAbout; updateNote.clear(); refresh(); repaint(); };
+        about.onClick = [this] { showingAbout = !showingAbout; refresh(); repaint(); };
 
         addChildComponent(hint);
         hint.setButtonText(tx("O outro computador não está recebendo o áudio? Ver como resolver"));
@@ -131,8 +143,14 @@ public:
         gain.onValueChange = [this] { processor.audio.sendDb = static_cast<float>(gain.getValue()); };
         gain.updateText();
 
-        // Ainda não há onde publicar as versões.
-        check.onClick = [this] { updateNote = tx("A busca de atualização ainda não está disponível."); repaint(); };
+        check.onClick = [this] {
+            if (update.state() == zosma::UpdateCheck::available) juce::URL(zosma::releasesPage).launchInDefaultBrowser();
+            else update.start(ZL_VERSION);
+            refresh(); repaint();
+        };
+        automatic.setToggleState(zosma::autoCheckEnabled(), juce::dontSendNotification);
+        automatic.onClick = [this] { zosma::setAutoCheck(automatic.getToggleState()); };
+        if (automatic.getToggleState()) update.start(ZL_VERSION);
         site.onClick = [] { juce::URL("https://1bytelabs.com.br").launchInDefaultBrowser(); };
         support.onClick = [] { juce::URL("https://livepix.gg/1bytelabs").launchInDefaultBrowser(); };
         licenses.onClick = [this] {
@@ -158,6 +176,7 @@ public:
         gain.setBounds(24, 372, 432, 30);
         gain.setTextBoxStyle(juce::Slider::TextBoxRight, false, 80, 28);
         check.setBounds(300, 206, 148, 34);
+        automatic.setBounds(408, 282, 40, 22);
         site.setBounds(16, 338, 144, 92);
         support.setBounds(168, 338, 144, 92);
         licenses.setBounds(320, 338, 144, 92);
@@ -244,20 +263,19 @@ private:
         label(g, tx("Áudio entre computadores pela rede local."), 120, 134, 330, 13.0f, muted);
 
         panel(g, { 16, 188, 448, 138 }, card, line, 12.0f);
-        label(g, tx("Atualizações"), 34, 205, 250, 13.0f, ink, juce::Justification::centredLeft, true);
-        label(g, tx("Você está usando a versão " ZL_VERSION "."), 34, 224, 260, 12.0f, muted);
+        const auto state = update.state();
+        const bool newer = state == zosma::UpdateCheck::available, broken = state == zosma::UpdateCheck::failed;
+        label(g, newer ? tx("Versão nova disponível: ") + juce::String(update.version())
+                  : state == zosma::UpdateCheck::checking ? tx("Procurando…")
+                  : state == zosma::UpdateCheck::current ? tx("Você está na versão mais recente")
+                  : broken ? tx("Não foi possível procurar agora") : tx("Atualizações"),
+              34, 205, 262, 13.0f, newer ? accent : broken ? warn : ink, juce::Justification::centredLeft, true);
+        label(g, broken ? tx("Verifique a internet e tente de novo.") : tx("Você está usando a versão " ZL_VERSION "."),
+              34, 224, 262, 12.0f, muted);
         g.setColour(line);
         g.fillRect(32, 258, 416, 1);
-        if (updateNote.isNotEmpty()) label(g, updateNote, 34, 282, 410, 12.0f, warn);
-        else {
             label(g, tx("Procurar ao abrir o plugin"), 34, 274, 300, 13.0f, muted);
             label(g, tx("Só avisa; nada é instalado sem você mandar."), 34, 293, 340, 12.0f, muted);
-            // Desligado até existir a busca.
-            g.setColour(line);
-            g.fillRoundedRectangle(408.0f, 282.0f, 40.0f, 22.0f, 11.0f);
-            g.setColour(muted);
-            g.fillEllipse(411.0f, 285.0f, 16.0f, 16.0f);
-        }
 
         if (oneByte != nullptr) oneByte->drawWithin(g, { 164.0f, 448.0f, 16.0f, 16.0f }, juce::RectanglePlacement::centred, 1.0f);
         label(g, "Um produto 1Byte Labs", 186, 447, 200, 12.0f, muted);
@@ -274,7 +292,7 @@ private:
             else held[ch] *= 0.9f;
         }
         refresh();
-        if (!showingAbout) repaint();
+        repaint();
     }
 
     void refresh() {
@@ -282,12 +300,16 @@ private:
         const bool receiving = a.receiveMode.load();
         for (auto* c : std::initializer_list<juce::Component*> { &send, &receive, &gain })
             c->setVisible(!showingAbout);
-        for (auto* c : std::initializer_list<juce::Component*> { &check, &site, &support, &licenses })
+        for (auto* c : std::initializer_list<juce::Component*> { &check, &automatic, &site, &support, &licenses })
             c->setVisible(showingAbout);
         donate.setVisible(!showingAbout); // na aba Sobre o apoio já é um dos cartões
         channel.setVisible(!showingAbout && !receiving);
         sources.setVisible(!showingAbout && receiving);
-        about.setButtonText(showingAbout ? "Voltar" : "Sobre");
+        const bool newer = update.state() == zosma::UpdateCheck::available;
+        about.setButtonText(showingAbout ? "Voltar" : newer ? tx("Nova versão") : juce::String("Sobre"));
+        about.setColour(juce::ComboBox::outlineColourId, newer && !showingAbout ? accent : line);
+        check.setButtonText(newer ? juce::String("Baixar") : tx("Procurar atualização"));
+        check.setEnabled(update.state() != zosma::UpdateCheck::checking);
         send.setToggleState(!receiving, juce::dontSendNotification);
         receive.setToggleState(receiving, juce::dontSendNotification);
         if (!channel.isPopupActive()) channel.setSelectedId(a.slot.load(), juce::dontSendNotification);
@@ -319,13 +341,15 @@ private:
     std::unique_ptr<juce::Drawable> logo, oneByte;
     juce::HyperlinkButton hint;
     zosma::PublicNetworkHint publicHint;
+    zosma::UpdateCheck update;
+    Switch automatic;
     juce::TextButton donate { tx("♡ Apoiar o projeto") };
     juce::TextButton about { "Sobre" }, send { "Enviar" }, receive { "Receber" }, check { tx("Procurar atualização") };
     Tile site, support, licenses;
     juce::ComboBox channel, sources;
     juce::Slider gain { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     juce::StringArray shown;
-    juce::String statusText, updateNote;
+    juce::String statusText;
     bool showingAbout { false };
     float level[2] {}, held[2] {};
     int holdTicks[2] {};
