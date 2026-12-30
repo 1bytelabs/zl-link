@@ -1,5 +1,2 @@
-Primeira versão pública do ZL Link
-Plugin VST3 para enviar e receber áudio pela rede local
-Plugin para o OBS: envio da tela ao vivo com áudio, fonte para receber e filtro para enviar uma fonte
-Imagem e áudio sincronizados no envio
-Instalador único, com liberação do firewall em redes particulares
+Aviso quando a rede marcada como Pública pode estar impedindo o envio, com atalho para as configurações de rede
+Na fonte do OBS, o volume passa a ser o do mixer do próprio OBS
