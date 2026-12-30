@@ -81,3 +81,11 @@ Um instalador, duas peças, com o mesmo motor de rede:
 - Ferramentas > ZL Link envia imagem (UYVY, resolução de saída do OBS) e áudio; opção "Enviar também a imagem".
 - Fonte ZL Link recebe imagem e áudio; a imagem é atrasada o mesmo que a fila de áudio (~90 ms).
 - Teste automático com libobs passa em 64x64 e 1080p 30 fps. Falta testar entre os dois PCs: fluidez, sincronia, CPU e 60 fps.
+
+## Instalador (29/12/2026)
+- `packaging\build.ps1` gera `packaging\build\ZLLink-Setup-0.1.0.exe` (padrão ZL; substitui o windows.iss antigo).
+- VST3 + plugin do OBS (32: bin\64bit; 33+: raiz; portátil: <obs>\plugins), regra de firewall por porta (5960-5990, rede particular) e uma só desinstalação.
+- Ainda não executado. Falta testar instalar, desinstalar, OBS 32 e OBS portátil.
+
+- **Pendente (29/12/2026):** ao instalar, a barra de tarefas trava por uns 15 s (relatado pelo usuário; o mesmo acontece no instalador do ZL Transmitter). Causa ainda não investigada.
+- Envio pelo menu: a imagem espera o áudio mixado do mesmo instante (até 64 quadros). Falta medir a sincronia entre os dois PCs.

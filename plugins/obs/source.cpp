@@ -91,30 +91,39 @@ void sendDefaults(obs_data_t* settings) {
     obs_data_set_default_double(settings, "gain_db", 0.0);
 }
 
-// ---- Imagem da saída principal: copia o quadro e comprime fora do thread de vídeo do OBS ----
+// ---- Imagem da saída principal ----
+// O OBS entrega o áudio mixado depois da imagem do mesmo instante. Cada quadro espera aqui até o áudio
+// da mesma hora passar, e a compressão fica fora do thread de vídeo do OBS.
 struct VideoSender {
+    static constexpr std::size_t maxFrames = 64; // cobre a maior espera do OBS (cerca de 1 s a 60 fps)
+    struct Frame { uint64_t time; std::vector<uint8_t> pixels; };
     Sender& sender;
     int width, height, fpsNum, fpsDen;
     std::mutex mutex;
     std::condition_variable ready;
-    std::vector<uint8_t> pending;
-    bool fresh = false, stopping = false;
+    std::deque<Frame> waiting;
+    std::vector<std::vector<uint8_t>> spare;
+    uint64_t audioUntil = 0;
+    bool stopping = false;
     std::thread worker;
 
     VideoSender(Sender& owner, const obs_video_info& info)
         : sender(owner), width(static_cast<int>(info.output_width)), height(static_cast<int>(info.output_height)),
           fpsNum(static_cast<int>(info.fps_num)), fpsDen(static_cast<int>(info.fps_den)) {
         worker = std::thread([this] {
-            std::vector<uint8_t> frame;
+            Frame frame {};
             for (;;) {
                 {
                     std::unique_lock lock(mutex);
-                    ready.wait(lock, [this] { return fresh || stopping; });
+                    if (!frame.pixels.empty()) spare.push_back(std::move(frame.pixels));
+                    ready.wait(lock, [this] {
+                        return stopping || (!waiting.empty() && (waiting.front().time <= audioUntil || waiting.size() >= maxFrames));
+                    });
                     if (stopping) return;
-                    frame.swap(pending);
-                    fresh = false;
+                    frame = std::move(waiting.front());
+                    waiting.pop_front();
                 }
-                sender.audio.sendVideo({ frame.data(), width, height, width * 2, false, false }, fpsNum, fpsDen);
+                sender.audio.sendVideo({ frame.pixels.data(), width, height, width * 2, false, false }, fpsNum, fpsDen);
             }
         });
         video_scale_info scale {};
@@ -131,16 +140,26 @@ struct VideoSender {
         ready.notify_one();
         worker.join();
     }
+    void audioReached(uint64_t time) {
+        { std::lock_guard lock(mutex); audioUntil = time; }
+        ready.notify_one();
+    }
     static void receive(void* data, video_data* frame) {
         auto* self = static_cast<VideoSender*>(data);
         if (self->sender.audio.status.load() != 2) return; // ninguém recebendo
         const std::size_t row = static_cast<std::size_t>(self->width) * 2;
+        std::vector<uint8_t> pixels;
         {
             std::lock_guard lock(self->mutex);
-            self->pending.resize(row * static_cast<std::size_t>(self->height));
-            for (int y = 0; y < self->height; ++y)
-                std::memcpy(self->pending.data() + row * y, frame->data[0] + static_cast<std::size_t>(frame->linesize[0]) * y, row);
-            self->fresh = true;
+            if (!self->spare.empty()) { pixels = std::move(self->spare.back()); self->spare.pop_back(); }
+        }
+        pixels.resize(row * static_cast<std::size_t>(self->height));
+        for (int y = 0; y < self->height; ++y)
+            std::memcpy(pixels.data() + row * y, frame->data[0] + static_cast<std::size_t>(frame->linesize[0]) * y, row);
+        {
+            std::lock_guard lock(self->mutex);
+            if (self->waiting.size() >= maxFrames) self->waiting.pop_front();
+            self->waiting.push_back({ frame->timestamp, std::move(pixels) });
         }
         self->ready.notify_one();
     }
@@ -149,15 +168,19 @@ struct VideoSender {
 // ---- Saída principal: imagem e áudio mixado (faixa 1), ligada no menu Ferramentas ----
 std::unique_ptr<Sender> mainSender;
 std::unique_ptr<VideoSender> mainVideo;
+std::mutex videoMutex; // o thread de áudio usa mainVideo enquanto o menu pode recriá-lo
 obs_source_t* mainSettingsSource = nullptr;
 
 void mainAudio(void*, size_t, audio_data* frame) {
-    if (mainSender) mainSender->push(frame->data, frame->frames);
+    if (!mainSender) return;
+    mainSender->push(frame->data, frame->frames);
+    std::lock_guard lock(videoMutex);
+    if (mainVideo) mainVideo->audioReached(frame->timestamp + frame->frames * 1000000000ULL / obsRate());
 }
 void stopMainOutput() {
     if (!mainSender) return;
-    mainVideo.reset();
     obs_remove_raw_audio_callback(0, mainAudio, nullptr);
+    mainVideo.reset();
     mainSender.reset();
 }
 void applyMainOutput(obs_data_t* settings) {
@@ -172,8 +195,15 @@ void applyMainOutput(obs_data_t* settings) {
         obs_add_raw_audio_callback(0, &convert, mainAudio, nullptr);
     } else mainSender->apply(settings, true);
     obs_video_info info {};
-    if (!obs_data_get_bool(settings, "video")) mainVideo.reset();
-    else if (!mainVideo && obs_get_video_info(&info)) mainVideo = std::make_unique<VideoSender>(*mainSender, info);
+    std::unique_ptr<VideoSender> retired;
+    if (!obs_data_get_bool(settings, "video")) {
+        std::lock_guard lock(videoMutex);
+        retired = std::move(mainVideo);
+    } else if (!mainVideo && obs_get_video_info(&info)) {
+        auto created = std::make_unique<VideoSender>(*mainSender, info);
+        std::lock_guard lock(videoMutex);
+        mainVideo = std::move(created);
+    }
 }
 void saveMainOutput(obs_data_t* settings) {
     char* folder = obs_module_config_path("");
