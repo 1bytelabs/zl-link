@@ -91,10 +91,13 @@ public:
         theme.setColour(juce::Slider::textBoxOutlineColourId, line);
         setLookAndFeel(&theme);
 
-        for (auto* c : std::initializer_list<juce::Component*> { &about, &send, &receive, &channel, &sources, &gain,
+        for (auto* c : std::initializer_list<juce::Component*> { &about, &donate, &send, &receive, &channel, &sources, &gain,
                  &check, &site, &support, &licenses })
             addAndMakeVisible(c);
 
+        donate.setColour(juce::TextButton::buttonColourId, card);
+        donate.setColour(juce::ComboBox::outlineColourId, accent);
+        donate.onClick = [] { juce::URL("https://livepix.gg/1bytelabs").launchInDefaultBrowser(); };
         send.onClick = [this] { processor.setReceive(false); refresh(); repaint(); };
         receive.onClick = [this] { processor.setReceive(true); refresh(); repaint(); };
         about.onClick = [this] { showingAbout = !showingAbout; updateNote.clear(); refresh(); repaint(); };
@@ -132,6 +135,7 @@ public:
 
     void resized() override {
         about.setBounds(370, 20, 90, 34);
+        donate.setBounds(214, 20, 146, 34);
         send.setBounds(32, 122, 208, 36);
         receive.setBounds(240, 122, 208, 36);
         channel.setBounds(32, 196, 416, 34);
@@ -265,6 +269,7 @@ private:
             c->setVisible(!showingAbout);
         for (auto* c : std::initializer_list<juce::Component*> { &check, &site, &support, &licenses })
             c->setVisible(showingAbout);
+        donate.setVisible(!showingAbout); // na aba Sobre o apoio já é um dos cartões
         channel.setVisible(!showingAbout && !receiving);
         sources.setVisible(!showingAbout && receiving);
         about.setButtonText(showingAbout ? "Voltar" : "Sobre");
@@ -295,6 +300,7 @@ private:
     LinkProcessor& processor;
     LinkTheme theme;
     std::unique_ptr<juce::Drawable> logo, oneByte;
+    juce::TextButton donate { tx("♡ Apoiar o projeto") };
     juce::TextButton about { "Sobre" }, send { "Enviar" }, receive { "Receber" }, check { tx("Procurar atualização") };
     Tile site, support, licenses;
     juce::ComboBox channel, sources;
