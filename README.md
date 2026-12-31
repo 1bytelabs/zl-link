@@ -1,26 +1,38 @@
-# ZL Link
+<div align="center">
 
-<picture>
-  <img src="assets/capa.png" alt="ZL Link — 1Byte Labs">
-</picture>
+<picture><source media="(max-width: 600px)" srcset="assets/readme/banner-m.svg"><img src="assets/readme/banner.svg" width="100%" alt="ZL LINK — 1Byte Labs" /></picture>
 
 Envie áudio e imagem entre computadores pela rede local: do Reaper (ou outro programa com VST3) para o OBS, de um OBS para outro, ou entre dois Reapers.
 
 Gratuito e de código aberto.
 
-**[Baixar o instalador](https://github.com/1bytelabs/zl-link/releases/latest)** · [Apoiar o projeto](https://livepix.gg/1bytelabs) · [1bytelabs.com.br](https://1bytelabs.com.br)
+<a href="https://github.com/1bytelabs/zl-link/releases/latest"><img src="assets/readme/baixar.svg" width="200" alt="Baixar o instalador" /></a>
+<a href="https://livepix.gg/1bytelabs"><img src="assets/readme/apoiar.svg" width="200" alt="Apoiar o projeto" /></a>
+<a href="https://1bytelabs.com.br"><img src="assets/readme/site.svg" width="200" alt="1bytelabs.com.br" /></a>
 
-## O que faz
-- Plugin VST3 que envia ou recebe áudio, com medidor de sinal e volume próprio
-- No OBS, **Ferramentas → ZL Link** envia a tela ao vivo e o áudio mixado, em sincronia
-- No OBS, a fonte **ZL Link** recebe imagem e áudio, e o filtro **ZL Link** envia uma única fonte
-- Até 16 canais, com reconexão automática
-- Instalador único, que também libera o firewall em redes particulares
+<picture><source media="(max-width: 600px)" srcset="assets/readme/t-recursos-m.svg"><img src="assets/readme/t-recursos.svg" width="100%" alt="O que faz" /></picture>
 
-## Telas
-![O envio no OBS e o plugin VST3 no Reaper](assets/plugins.png)
+<p><img src="assets/readme/r1.svg" width="300" alt="Plugin VST3 que envia ou recebe áudio, com medidor de sinal e volume próprio" />
+<img src="assets/readme/r2.svg" width="300" alt="No OBS, Ferramentas → ZL Link envia a tela ao vivo e o áudio mixado, em sincronia" /></p>
 
-![No OBS: a fonte que recebe e o filtro que envia](assets/obs.png)
+<p><img src="assets/readme/r3.svg" width="300" alt="No OBS, a fonte ZL Link recebe imagem e áudio, e o filtro ZL Link envia uma única fonte" />
+<img src="assets/readme/r4.svg" width="300" alt="Até 16 canais, com reconexão automática" /></p>
+
+<p><img src="assets/readme/r5.svg" width="300" alt="Instalador único, que também libera o firewall em redes particulares" /></p>
+
+<picture><source media="(max-width: 600px)" srcset="assets/readme/t-telas-m.svg"><img src="assets/readme/t-telas.svg" width="100%" alt="Telas" /></picture>
+
+<img src="assets/plugins.png" width="100%" alt="O envio no OBS e o plugin VST3 no Reaper." />
+
+<sub>O envio no OBS e o plugin VST3 no Reaper.</sub>
+
+<img src="assets/obs.png" width="100%" alt="No OBS: a fonte que recebe e o filtro que envia uma única fonte." />
+
+<sub>No OBS: a fonte que recebe e o filtro que envia uma única fonte.</sub>
+
+<picture><source media="(max-width: 600px)" srcset="assets/readme/t-mais-m.svg"><img src="assets/readme/t-mais.svg" width="100%" alt="Mais informações" /></picture>
+
+</div>
 
 ## Requisitos
 - Windows 10 ou 11, 64 bits
