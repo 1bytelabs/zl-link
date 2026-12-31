@@ -46,28 +46,28 @@ No Reaper, ao receber em uma faixa sem som próprio, arme a faixa: assim o Reape
 ## Compilar
 Precisa do Visual Studio 2022 (C++), do CMake e, para o instalador, do Inno Setup 6.
 
-O runtime do NDI não fica no repositório. Coloque `Processing.NDI.Lib.x64.dll`, do [NDI SDK](https://ndi.video), em `third_party/ndi/runtime/`.
+O runtime do NDI não fica no repositório. Coloque `Processing.NDI.Lib.x64.dll`, do [NDI SDK](https://ndi.video), em `src/third_party/ndi/runtime/`.
 
 ```powershell
-cmake -S plugins/vst3 -B build-vst3 -A x64
+cmake -S src/plugins/vst3 -B src/build-vst3 -A x64
 ```
 ```powershell
-cmake --build build-vst3 --config Release
+cmake --build src/build-vst3 --config Release
 ```
 
 O plugin do OBS precisa de `libobs`, `obs-frontend-api` e do Qt 6 do [obs-deps](https://github.com/obsproject/obs-deps), informados em `CMAKE_PREFIX_PATH`:
 
 ```powershell
-cmake -S plugins/obs -B build-obs -A x64 "-DCMAKE_PREFIX_PATH=<pastas do kit do OBS>"
+cmake -S src/plugins/obs -B src/build-obs -A x64 "-DCMAKE_PREFIX_PATH=<pastas do kit do OBS>"
 ```
 ```powershell
-cmake --build build-obs --config Release
+cmake --build src/build-obs --config Release
 ```
 
-O script `packaging/build.ps1` gera o instalador; o desenho da lateral usa o kit de marca da 1Byte Labs, que não faz parte deste repositório.
+O script `src/packaging/build.ps1` gera o instalador; o desenho da lateral usa o kit de marca da 1Byte Labs, que não faz parte deste repositório.
 
 ## Licença
-[GNU AGPL v3](LICENSE). O plugin do OBS é distribuído sob a [GPL v2 ou mais nova](plugins/obs/LICENSE). O NDI é um componente proprietário à parte, com termos próprios. Veja [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[GNU AGPL v3](LICENSE). O plugin do OBS é distribuído sob a [GPL v2 ou mais nova](src/plugins/obs/LICENSE). O NDI é um componente proprietário à parte, com termos próprios. Veja [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 NDI® é marca registrada da Vizrt NDI AB. Este projeto não é afiliado, patrocinado nem certificado pela Vizrt. [ndi.video](https://ndi.video)
 

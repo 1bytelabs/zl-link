@@ -6,7 +6,7 @@ from PIL import Image
 AQUI = pathlib.Path(__file__).resolve().parent
 RAIZ = AQUI.parent
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(RAIZ.parent.parent / "Marca_ZL" / "Padrao_Instalador" / "modelo"))
+sys.path.insert(0, str(RAIZ.parent.parent.parent / "Marca_ZL" / "Padrao_Instalador" / "modelo"))
 from gerar import lateral_bmp, cores_da_logo
 
 saida = AQUI / "build"

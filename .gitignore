@@ -12,8 +12,8 @@ CMakeUserPresets.json
 *.obj
 *.exe
 *.dll
-third_party/ndi/runtime/
+src/third_party/ndi/runtime/
 .obs-template/
-marca/rascunho/
-release/pagina-release.html
-release/previas/
+src/marca/rascunho/
+src/release/pagina-release.html
+src/release/previas/

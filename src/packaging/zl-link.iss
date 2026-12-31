@@ -72,7 +72,7 @@ es.Done=Abra Reaper u OBS y agregue ZL Link.
 
 [Files]
 Source: "build\icon.ico"; DestDir: "{app}"; Flags: ignoreversion; BeforeInstall: MostraArquivo
-Source: "..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion; BeforeInstall: MostraArquivo
+Source: "..\..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion; BeforeInstall: MostraArquivo
 Source: "..\build-vst3\ZLLink_artefacts\Release\VST3\ZL Link.vst3\*"; DestDir: "{commoncf64}\VST3\ZL Link.vst3"; Flags: ignoreversion recursesubdirs; Check: WantVst; BeforeInstall: MostraArquivo
 Source: "..\build-obs\Release\zl-link.dll"; DestDir: "{code:ObsPluginDir}"; Flags: ignoreversion; Check: WantObs; BeforeInstall: MostraArquivo
 Source: "..\third_party\ndi\runtime\Processing.NDI.Lib.x64.dll"; DestDir: "{code:ObsPluginDir}"; Flags: ignoreversion; Check: WantObs; BeforeInstall: MostraArquivo

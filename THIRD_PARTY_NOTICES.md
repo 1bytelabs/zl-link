@@ -15,7 +15,7 @@ O projeto usa os arquivos de interface do NDI SDK e carrega, em tempo de execuç
 
 NDI® é marca registrada da Vizrt NDI AB. Este projeto não é afiliado, patrocinado nem certificado pela Vizrt NDI AB.
 
-Os arquivos `Processing.NDI.*.h` em `third_party/ndi/include` conservam os avisos originais de copyright e licença. O uso do SDK e do runtime segue os termos do NDI: https://ndi.link/ndisdk_license
+Os arquivos `Processing.NDI.*.h` em `src/third_party/ndi/include` conservam os avisos originais de copyright e licença. O uso do SDK e do runtime segue os termos do NDI: https://ndi.link/ndisdk_license
 
 O runtime é distribuído apenas como parte do ZL Link. Não é permitido modificá-lo, fazer engenharia reversa nele nem redistribuí-lo separadamente.
 
